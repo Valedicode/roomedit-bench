@@ -1,0 +1,30 @@
+# secrets
+.env
+.env.*
+!.env.example
+web/.env.local
+
+# local-only
+docs/ai-log.md
+.impeccable/
+*.db-journal
+*.log
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+*.egg-info/
+
+# web
+node_modules/
+web/.next/
+web/out/
+*.tsbuildinfo
+
+# os / editor
+.DS_Store
+Thumbs.db
