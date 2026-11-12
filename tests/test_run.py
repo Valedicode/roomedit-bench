@@ -1,0 +1,199 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from c5 import run
+from c5.llm import FakeModel, LLMClient
+from c5.scene import FeedbackRecord, TurnLog
+
+FIXTURES = Path(__file__).parent / "fixtures"
+VALID = {
+    "A": '{"updates":[],"adds":[],"deletes":[],"intent":[]}',
+    "B": '{"op":"undo","obj":null,"relation":null,"anchor":null,"amount":null}',
+}
+VALID["A+C"], VALID["B0"] = VALID["A"], VALID["B"]
+
+
+@pytest.fixture
+def task():
+    return run.load_tasks(FIXTURES, "dev")[0]
+
+
+def make_client(tmp_path, backend=None, name="cache.sqlite"):
+    return LLMClient(backend or FakeModel(), tmp_path / name)
+
+
+def read_logs(run_dir):
+    out = {}
+    for p in sorted(run_dir.glob("*.jsonl")):
+        out[p.name] = [TurnLog.model_validate_json(x) for x in p.read_text().splitlines()]
+    return out
+
+
+def essence(logs):
+    """Everything deterministic about a run (latency is wall-clock, so excluded)."""
+    return {
+        name: [
+            (t.turn_idx, [(a.kind, a.raw) for a in t.attempts], t.scene_after.model_dump_json())
+            for t in turns
+        ]
+        for name, turns in logs.items()
+    }
+
+
+def run_all(tmp_path, task, **kw):
+    kw.setdefault("client", make_client(tmp_path))
+    client = kw.pop("client")
+    return run.run_experiment(
+        client, [task], models=["fake"], conditions=list(run.CONDITIONS), seeds=[1],
+        runs_dir=tmp_path / "runs", run_id="t", split="dev", **kw,
+    )
+
+
+def test_fixture_loads(task):
+    assert task.dialogue.id == "fx_dialogue_1" and len(task.dialogue.turns) == 3
+    assert run.load_tasks(FIXTURES, "test") == []
+
+
+def test_full_run_writes_logs_and_manifest(tmp_path, task):
+    run_dir, executed = run_all(tmp_path, task)
+    assert executed == 12
+    logs = read_logs(run_dir)
+    assert len(logs) == 4
+    for turns in logs.values():
+        assert [t.turn_idx for t in turns] == [0, 1, 2]
+        assert [t.scene_after.version for t in turns] == [1, 2, 3]
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    assert manifest["git"]["sha"] and manifest["config"]["conditions"] == list(run.CONDITIONS)
+    assert manifest["config"]["backend"] == "FakeModel"
+
+
+def test_prompts_identical_across_conditions(tmp_path, task):
+    seen = []
+
+    class Spy(LLMClient):
+        def call(self, model, messages, schema, temperature=0.0, seed=0):
+            seen.append(messages)
+            return super().call(model, messages, schema, temperature, seed)
+
+    run_all(tmp_path, task, client=Spy(FakeModel(), tmp_path / "spy.sqlite"))
+    first_turn = [m for m in seen if "Earlier instructions: []" in m[1]["content"]]
+    assert len(first_turn) == 4
+    assert all(m == first_turn[0] for m in first_turn)
+
+
+def test_resume_after_interruption_matches_clean_run(tmp_path, task):
+    clean_dir, _ = run_all(tmp_path / "clean", task)
+
+    calls = {"n": 0}
+
+    def crashing_apply(scene, action):
+        calls["n"] += 1
+        if calls["n"] == 5:
+            raise KeyboardInterrupt
+        return run.passthrough_apply(scene, action)
+
+    broken = tmp_path / "broken"
+    with pytest.raises(KeyboardInterrupt):
+        run_all(broken, task, apply_fn=crashing_apply)
+    partial = sum(len(v) for v in read_logs(broken / "runs" / "t").values())
+    assert partial == 4
+
+    counted = {"n": 0}
+
+    def counting_apply(scene, action):
+        counted["n"] += 1
+        return run.passthrough_apply(scene, action)
+
+    # fresh client + fresh cache: resume must come from the JSONL logs, not the cache
+    run_dir, executed = run_all(
+        broken, task, client=make_client(broken, name="other.sqlite"), apply_fn=counting_apply
+    )
+    assert executed == 8 and counted["n"] == 8
+    assert essence(read_logs(run_dir)) == essence(read_logs(clean_dir))
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    assert len(manifest["resumed"]) == 1
+
+
+def test_complete_run_is_a_noop_on_rerun(tmp_path, task):
+    run_all(tmp_path, task)
+    _, executed = run_all(tmp_path, task)
+    assert executed == 0
+
+
+def test_torn_last_line_is_discarded(tmp_path, task):
+    run_dir, _ = run_all(tmp_path, task)
+    path = next(run_dir.glob("*B0*.jsonl"))
+    lines = path.read_text().splitlines()
+    path.write_text("\n".join(lines[:2]) + "\n" + lines[2][:40])
+    _, executed = run_all(tmp_path, task)
+    assert executed == 1
+    assert len(path.read_text().splitlines()) == 3
+
+
+def test_config_mismatch_refuses_to_resume(tmp_path, task):
+    run_all(tmp_path, task)
+    with pytest.raises(ValueError):
+        run.run_experiment(
+            make_client(tmp_path), [task], models=["other"], conditions=["A"], seeds=[1],
+            runs_dir=tmp_path / "runs", run_id="t", split="dev",
+        )
+
+
+@pytest.mark.parametrize("condition", run.CONDITIONS)
+def test_schema_repair_retry_in_every_condition(tmp_path, task, condition):
+    client = make_client(tmp_path, FakeModel(["not json", VALID[condition]]))
+    log = run.run_turn(
+        client, model="m", condition=condition, seed=1, temperature=0.0, task=task,
+        turn_idx=0, scene=task.scene, history=[],
+    )
+    assert [a.kind for a in log.attempts] == ["initial", "schema_repair"]
+    assert [a.schema_valid for a in log.attempts] == [False, True]
+    assert log.tokens.prompt == sum(a.tokens.prompt for a in log.attempts)
+
+
+def test_second_schema_failure_is_a_logged_noop(tmp_path, task):
+    client = make_client(tmp_path, FakeModel(["nope"]))
+    log = run.run_turn(
+        client, model="m", condition="B", seed=1, temperature=0.0, task=task, turn_idx=0,
+        scene=task.scene, history=[],
+    )
+    assert len(log.attempts) == 2 and not any(a.schema_valid for a in log.attempts)
+    assert log.scene_after.objects == task.scene.objects
+
+
+def failing_check(before, action, after):
+    return [
+        FeedbackRecord(
+            status="unsatisfied", source="stub", matched_ids=["chair_1"],
+            failure_mode="stub", repair_hint="try again",
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("condition", "n_attempts"), [("A", 1), ("B0", 1), ("A+C", 3), ("B", 3)]
+)
+def test_checker_retries_only_with_feedback(tmp_path, task, condition, n_attempts):
+    # distinct valid outputs so the cache does not collapse the retries
+    outs = [VALID[condition].replace("[]", "[]", 1) + " " * i for i in range(5)]
+    client = make_client(tmp_path, FakeModel(outs))
+    log = run.run_turn(
+        client, model="m", condition=condition, seed=1, temperature=0.0, task=task,
+        turn_idx=0, scene=task.scene, history=[], check_fn=failing_check,
+    )
+    assert len(log.attempts) == n_attempts
+    assert [a.kind for a in log.attempts][1:] == ["checker_retry"] * (n_attempts - 1)
+
+
+def test_cli_runs_against_fake(tmp_path, capsys):
+    rc = run.main(
+        ["--split", "dev", "--models", "flash", "--seeds", "1", "--tasks-dir", str(FIXTURES),
+         "--runs-dir", str(tmp_path), "--run-id", "cli"]
+    )
+    assert rc == 0
+    assert len(list((tmp_path / "cli").glob("*.jsonl"))) == 4
+    assert "12 turns run" in capsys.readouterr().out
+    missing = ["--split", "nope", "--tasks-dir", str(FIXTURES), "--runs-dir", str(tmp_path)]
+    assert run.main(missing) == 1

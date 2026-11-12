@@ -1,0 +1,362 @@
+"""Resumable experiment runner: model x condition x seed x dialogue.
+
+    uv run python -m c5.run --split dev --models flash --seeds 1
+
+Layout of a run (``runs/<run_id>/``): ``manifest.json`` plus one JSONL file per cell holding one
+``TurnLog`` per line. Re-running the same command resumes: finished turns are read back from the
+JSONL and skipped, a half-written last line is discarded.
+
+STAND-INS until the real modules exist (all injectable, all identical across conditions):
+* ``build_messages``: placeholder preamble. The condition prompts' final wording is Kevin's.
+* ``passthrough_apply``: no solver/executor yet, so it only bumps the scene version.
+* ``no_check``: no checker yet, so it never reports a failure and no checker retries happen.
+
+Retry policy (hard rule 5): one schema-repair retry in all four conditions; up to two checker
+retries only in A+C and B.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import re
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime
+from itertools import product
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ValidationError
+
+from c5.llm import FakeModel, LLMClient, Messages, OpenRouterBackend, strict_schema
+from c5.scene import (
+    Attempt,
+    AttemptKind,
+    Dialogue,
+    FeedbackRecord,
+    PosePatch,
+    Room,
+    Scene,
+    TokenUsage,
+    TurnLog,
+    TypedAction,
+)
+
+CONDITIONS = ("A", "A+C", "B0", "B")
+FEEDBACK_CONDITIONS = frozenset({"A+C", "B"})
+MAX_CHECKER_RETRIES = 2
+# Short names for the CLI. Slugs are pinned in docs/prereg.md at freeze (price/slug unconfirmed).
+MODEL_ALIASES = {"flash": "deepseek/deepseek-v4-flash-0731", "fake": "fake"}
+
+ApplyFn = Callable[[Scene, BaseModel], Scene]
+CheckFn = Callable[[Scene, BaseModel, Scene], list[FeedbackRecord]]
+
+
+class Task(BaseModel):
+    """A room, its starting scene and one dialogue (no gold)."""
+
+    room: Room
+    scene: Scene
+    dialogue: Dialogue
+
+
+def load_tasks(tasks_dir: Path, split: str | None = None) -> list[Task]:
+    paths = sorted(tasks_dir.glob("*.task.json"))
+    tasks = [Task.model_validate_json(p.read_text("utf-8")) for p in paths]
+    return [t for t in tasks if split is None or t.dialogue.split == split]
+
+
+# ------------------------------------------------------------------------- stand-ins
+
+
+def passthrough_apply(scene: Scene, action: BaseModel) -> Scene:
+    """Stand-in for solver + executor: leaves geometry untouched, bumps the version."""
+    return scene.model_copy(update={"version": scene.version + 1})
+
+
+def no_check(before: Scene, action: BaseModel, after: Scene) -> list[FeedbackRecord]:
+    """Stand-in for the checker: reports nothing."""
+    return []
+
+
+def build_messages(room: Room, scene: Scene, history: list[str], text: str) -> Messages:
+    """Placeholder prompt, identical for all conditions (only the output schema differs)."""
+    system = (
+        "You edit a 3D room layout from the user's instructions. Metres, floor plane (x, z), "
+        "yaw in degrees about +y, an object's front is its local +z. Reply with JSON only."
+    )
+    user = "\n".join(
+        [
+            f"Room: {room.model_dump_json()}",
+            f"Scene: {scene.model_dump_json()}",
+            "Earlier instructions: " + json.dumps(history),
+            f"Instruction: {text}",
+        ]
+    )
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+# ------------------------------------------------------------------------- one turn
+
+
+def schema_model_for(condition: str) -> type[BaseModel]:
+    return PosePatch if condition in ("A", "A+C") else TypedAction
+
+
+def run_turn(
+    client: LLMClient,
+    *,
+    model: str,
+    condition: str,
+    seed: int,
+    temperature: float,
+    task: Task,
+    turn_idx: int,
+    scene: Scene,
+    history: list[str],
+    apply_fn: ApplyFn = passthrough_apply,
+    check_fn: CheckFn = no_check,
+) -> TurnLog:
+    schema_model = schema_model_for(condition)
+    schema = strict_schema(schema_model)
+    messages = build_messages(task.room, scene, history, task.dialogue.turns[turn_idx].text)
+    attempts: list[Attempt] = []
+    schema_repairs = checker_retries = 0
+    kind: AttemptKind = "initial"
+    scene_after, parsed = scene, None
+
+    while True:
+        res = client.call(model, messages, schema, temperature, seed)
+        error: str | None = None
+        parsed = None
+        try:
+            parsed = schema_model.model_validate_json(res.text)
+        except ValidationError as e:
+            error = str(e)
+        feedback: list[FeedbackRecord] = []
+        if parsed is not None:
+            scene_after = apply_fn(scene, parsed)
+            feedback = check_fn(scene, parsed, scene_after)
+        attempts.append(
+            Attempt(
+                kind=kind, raw=res.text, parsed=parsed, schema_valid=parsed is not None,
+                feedback=feedback,
+                tokens=TokenUsage(prompt=res.prompt_tokens, completion=res.completion_tokens),
+                cost=res.cost, latency=res.latency,
+            )
+        )
+        if parsed is None:
+            if schema_repairs >= 1:
+                scene_after = scene.model_copy(update={"version": scene.version + 1})  # no-op
+                break
+            schema_repairs += 1
+            kind = "schema_repair"
+            messages = messages + [
+                {"role": "assistant", "content": res.text},
+                {
+                    "role": "user",
+                    "content": f"That reply did not match the schema: {error}\nReply again.",
+                },
+            ]
+            continue
+        failed = [f for f in feedback if f.status == "unsatisfied"]
+        if condition in FEEDBACK_CONDITIONS and failed and checker_retries < MAX_CHECKER_RETRIES:
+            checker_retries += 1
+            kind = "checker_retry"
+            messages = messages + [
+                {"role": "assistant", "content": res.text},
+                {
+                    "role": "user",
+                    "content": "The checker found problems:\n"
+                    + json.dumps([f.model_dump(mode="json") for f in failed])
+                    + "\nReply again with a corrected edit.",
+                },
+            ]
+            continue
+        break
+
+    return TurnLog(
+        dialogue_id=task.dialogue.id, turn_idx=turn_idx, condition=condition, model=model,
+        seed=seed, attempts=attempts, scene_after=scene_after,
+        tokens=TokenUsage(
+            prompt=sum(a.tokens.prompt for a in attempts),
+            completion=sum(a.tokens.completion for a in attempts),
+        ),
+        cost=sum(a.cost for a in attempts), latency=sum(a.latency for a in attempts),
+    )
+
+
+# ------------------------------------------------------------------------- cells + resume
+
+
+def cell_id(model: str, condition: str, seed: int, dialogue_id: str) -> str:
+    raw = f"{model}__{condition}__s{seed}__{dialogue_id}"
+    return re.sub(r"[^A-Za-z0-9_.+-]", "-", raw)
+
+
+def read_completed(path: Path) -> list[TurnLog]:
+    """Valid TurnLog lines from the start of ``path``; a torn tail is dropped from the file."""
+    if not path.exists():
+        return []
+    good: list[TurnLog] = []
+    lines = path.read_text("utf-8").split("\n")
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            good.append(TurnLog.model_validate_json(line))
+        except ValidationError:
+            break
+    if len(good) != len([ln for ln in lines if ln.strip()]):
+        path.write_text("".join(t.model_dump_json() + "\n" for t in good), "utf-8", newline="\n")
+    return good
+
+
+def append_log(path: Path, log: TurnLog) -> None:
+    with path.open("a", encoding="utf-8", newline="\n") as f:
+        f.write(log.model_dump_json() + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def run_cell(
+    client: LLMClient, run_dir: Path, *, model: str, condition: str, seed: int, task: Task,
+    temperature: float = 0.0, apply_fn: ApplyFn = passthrough_apply, check_fn: CheckFn = no_check,
+) -> int:
+    """Run (or resume) one cell. Returns the number of turns executed in this call."""
+    path = run_dir / f"{cell_id(model, condition, seed, task.dialogue.id)}.jsonl"
+    done = read_completed(path)
+    scene = done[-1].scene_after if done else task.scene
+    history = [t.text for t in task.dialogue.turns[: len(done)]]
+    executed = 0
+    for idx in range(len(done), len(task.dialogue.turns)):
+        log = run_turn(
+            client, model=model, condition=condition, seed=seed, temperature=temperature,
+            task=task, turn_idx=idx, scene=scene, history=history, apply_fn=apply_fn,
+            check_fn=check_fn,
+        )
+        append_log(path, log)
+        scene = log.scene_after
+        history.append(task.dialogue.turns[idx].text)
+        executed += 1
+    return executed
+
+
+# ------------------------------------------------------------------------- manifest + run
+
+
+def git_info() -> dict[str, Any]:
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", *args], capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    try:
+        return {"sha": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain"))}
+    except (OSError, subprocess.CalledProcessError):
+        return {"sha": "unknown", "dirty": None}
+
+
+def default_run_id(config: dict[str, Any]) -> str:
+    blob = json.dumps(config, sort_keys=True).encode()
+    return f"{config['split'] or 'all'}-{hashlib.sha256(blob).hexdigest()[:8]}"
+
+
+def write_manifest(run_dir: Path, config: dict[str, Any], run_id: str) -> None:
+    path = run_dir / "manifest.json"
+    if path.exists():
+        old = json.loads(path.read_text("utf-8"))
+        if old["config"] != config:
+            raise ValueError(f"{path} was created with a different config; use another --run-id")
+        old["resumed"].append(datetime.now(UTC).isoformat())
+        manifest = old
+    else:
+        manifest = {
+            "run_id": run_id,
+            "config": config,
+            "git": git_info(),
+            "python": platform.python_version(),
+            "created": datetime.now(UTC).isoformat(),
+            "resumed": [],
+        }
+    path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", "utf-8", newline="\n")
+
+
+def run_experiment(
+    client: LLMClient, tasks: list[Task], *, models: list[str], conditions: list[str],
+    seeds: list[int], runs_dir: Path, run_id: str | None = None, split: str | None = None,
+    temperature: float = 0.0, apply_fn: ApplyFn = passthrough_apply, check_fn: CheckFn = no_check,
+) -> tuple[Path, int]:
+    config = {
+        "split": split, "models": models, "conditions": conditions, "seeds": seeds,
+        "dialogues": [t.dialogue.id for t in tasks], "temperature": temperature,
+        "backend": type(client.backend).__name__,
+    }
+    run_id = run_id or default_run_id(config)
+    run_dir = runs_dir / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    write_manifest(run_dir, config, run_id)
+    executed = 0
+    for model, condition, seed, task in product(models, conditions, seeds, tasks):
+        executed += run_cell(
+            client, run_dir, model=model, condition=condition, seed=seed, task=task,
+            temperature=temperature, apply_fn=apply_fn, check_fn=check_fn,
+        )
+    return run_dir, executed
+
+
+# ------------------------------------------------------------------------- CLI
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="c5.run", description=__doc__.split("\n")[0])
+    p.add_argument("--split", default="dev")
+    p.add_argument("--models", nargs="+", default=["flash"])
+    p.add_argument("--conditions", nargs="+", default=list(CONDITIONS), choices=CONDITIONS)
+    p.add_argument("--seeds", type=int, default=1, help="number of seeds (1..N)")
+    p.add_argument("--tasks-dir", type=Path, default=Path("tests/fixtures"))
+    p.add_argument("--runs-dir", type=Path, default=Path("runs"))
+    p.add_argument("--run-id", default=None)
+    p.add_argument("--backend", choices=["fake", "openrouter"], default="fake")
+    p.add_argument("--cache", type=Path, default=None)
+    p.add_argument("--temperature", type=float, default=0.0)
+    args = p.parse_args(argv)
+
+    if args.backend == "openrouter":
+        from dotenv import load_dotenv
+
+        load_dotenv()
+        backend: Any = OpenRouterBackend()
+    else:
+        backend = FakeModel()
+    cache = args.cache or args.runs_dir / "llm_cache.sqlite"
+    client = LLMClient(backend, cache)
+    tasks = load_tasks(args.tasks_dir, args.split)
+    if not tasks:
+        print(f"no tasks for split {args.split!r} in {args.tasks_dir}", file=sys.stderr)
+        return 1
+    models = [MODEL_ALIASES.get(m, m) for m in args.models]
+    t0 = time.perf_counter()
+    run_dir, executed = run_experiment(
+        client, tasks, models=models, conditions=args.conditions,
+        seeds=list(range(1, args.seeds + 1)), runs_dir=args.runs_dir, run_id=args.run_id,
+        split=args.split, temperature=args.temperature,
+    )
+    totals = client.totals()
+    print(
+        f"{run_dir}: {executed} turns run in {time.perf_counter() - t0:.1f}s "
+        f"({totals['calls']} fresh calls, ${totals['cost']:.4f}, "
+        f"cache {client.hits} hit / {client.misses} miss)"
+    )
+    client.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
