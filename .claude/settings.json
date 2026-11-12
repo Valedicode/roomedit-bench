@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./tasks/**/gold*)",
+      "Read(**/tasks/**/gold*)"
+    ]
+  }
+}
