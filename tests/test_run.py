@@ -5,7 +5,7 @@ import pytest
 
 from c5 import run
 from c5.llm import FakeModel, LLMClient
-from c5.scene import FeedbackRecord, TurnLog
+from c5.scene import FeedbackRecord, RelationClaim, TurnLog
 
 FIXTURES = Path(__file__).parent / "fixtures"
 VALID = {
@@ -78,13 +78,18 @@ def test_prompts_identical_across_conditions(tmp_path, task):
             return super().call(model, messages, schema, temperature, seed)
 
     run_all(tmp_path, task, client=Spy(FakeModel(), tmp_path / "spy.sqlite"))
-    first_turn = [m for m in seen if "Earlier instructions: []" in m[1]["content"]]
+    # initial requests only (retries append assistant/user messages)
+    first_turn = [m for m in seen if len(m) == 2 and "Earlier instructions: []" in m[1]["content"]]
     assert len(first_turn) == 4
     assert all(m == first_turn[0] for m in first_turn)
 
 
+def silent_check(room, before, after, output, earlier):
+    return []  # one attempt per turn, so applies and turns line up
+
+
 def test_resume_after_interruption_matches_clean_run(tmp_path, task):
-    clean_dir, _ = run_all(tmp_path / "clean", task)
+    clean_dir, _ = run_all(tmp_path / "clean", task, check_fn=silent_check)
 
     calls = {"n": 0}
 
@@ -96,7 +101,7 @@ def test_resume_after_interruption_matches_clean_run(tmp_path, task):
 
     broken = tmp_path / "broken"
     with pytest.raises(KeyboardInterrupt):
-        run_all(broken, task, apply_fn=crashing_apply)
+        run_all(broken, task, apply_fn=crashing_apply, check_fn=silent_check)
     partial = sum(len(v) for v in read_logs(broken / "runs" / "t").values())
     assert partial == 4
 
@@ -108,7 +113,8 @@ def test_resume_after_interruption_matches_clean_run(tmp_path, task):
 
     # fresh client + fresh cache: resume must come from the JSONL logs, not the cache
     run_dir, executed = run_all(
-        broken, task, client=make_client(broken, name="other.sqlite"), apply_fn=counting_apply
+        broken, task, client=make_client(broken, name="other.sqlite"), apply_fn=counting_apply,
+        check_fn=silent_check,
     )
     assert executed == 8 and counted["n"] == 8
     assert essence(read_logs(run_dir)) == essence(read_logs(clean_dir))
@@ -163,7 +169,7 @@ def test_second_schema_failure_is_a_logged_noop(tmp_path, task):
     assert log.scene_after.objects == task.scene.objects
 
 
-def failing_check(before, action, after):
+def failing_check(room, before, after, output, earlier):
     return [
         FeedbackRecord(
             status="unsatisfied", source="intent", matched_ids=["chair_1"],
@@ -197,3 +203,62 @@ def test_cli_runs_against_fake(tmp_path, capsys):
     assert "12 turns run" in capsys.readouterr().out
     missing = ["--split", "nope", "--tasks-dir", str(FIXTURES), "--runs-dir", str(tmp_path)]
     assert run.main(missing) == 1
+
+
+def warning_only_check(room, before, after, output, earlier):
+    return [
+        FeedbackRecord(
+            status="unsatisfied", source="monotonicity", matched_ids=["chair_1"],
+            failure_mode="broke_earlier_intent", repair_hint="held before",
+        )
+    ]
+
+
+@pytest.mark.parametrize("condition", ["A+C", "B"])
+def test_monotonicity_warning_alone_does_not_retry(tmp_path, task, condition):
+    client = make_client(tmp_path, FakeModel([VALID[condition] + " " * i for i in range(3)]))
+    log = run.run_turn(
+        client, model="m", condition=condition, seed=1, temperature=0.0, task=task,
+        turn_idx=0, scene=task.scene, history=[], check_fn=warning_only_check,
+    )
+    assert len(log.attempts) == 1
+    assert log.attempts[0].feedback[0].source == "monotonicity"
+
+
+NEAR = '{"op":"move","obj":"chair_1","relation":"near","anchor":"desk_1","amount":null}'
+
+
+def test_earlier_claims_reach_the_checker_across_turns_and_resume(tmp_path, task):
+    seen = []
+
+    def spy(room, before, after, output, earlier):
+        seen.append(list(earlier))
+        return []
+
+    def run_b(client, apply_fn=run.passthrough_apply):
+        return run.run_experiment(
+            client, [task], models=["m"], conditions=["B"], seeds=[1], runs_dir=tmp_path,
+            run_id="claims", apply_fn=apply_fn, check_fn=spy,
+        )
+
+    calls = {"n": 0}
+
+    def crash_on_third(scene, action):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            raise KeyboardInterrupt
+        return run.passthrough_apply(scene, action)
+
+    with pytest.raises(KeyboardInterrupt):
+        run_b(make_client(tmp_path, FakeModel([NEAR])), crash_on_third)
+    seen.clear()
+    run_b(make_client(tmp_path, FakeModel([NEAR]), name="other.sqlite"))
+    claim = RelationClaim(subject="chair_1", relation="near", anchor="desk_1")
+    assert seen == [[claim, claim]]  # resumed at turn 2 with both earlier turns' claims
+
+
+def test_default_checker_feedback_is_logged_in_every_condition(tmp_path, task):
+    run_dir, _ = run_all(tmp_path, task)
+    for turns in read_logs(run_dir).values():
+        valid = [a for t in turns for a in t.attempts if a.schema_valid]
+        assert valid and all(a.feedback for a in valid)

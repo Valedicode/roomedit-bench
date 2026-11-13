@@ -9,7 +9,9 @@ JSONL and skipped, a half-written last line is discarded.
 STAND-INS until the real modules exist (all injectable, all identical across conditions):
 * ``build_messages``: placeholder preamble. The condition prompts' final wording is Kevin's.
 * ``passthrough_apply``: no solver/executor yet, so it only bumps the scene version.
-* ``no_check``: no checker yet, so it never reports a failure and no checker retries happen.
+
+The checker (``c5.checker.check``) runs after every valid attempt in all four conditions and its
+records are logged; only A+C and B see them and retry. Monotonicity warnings never cause a retry.
 
 Retry policy (hard rule 5): one schema-repair retry in all four conditions; up to two checker
 retries only in A+C and B.
@@ -26,7 +28,7 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from itertools import product
 from pathlib import Path
@@ -34,6 +36,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from c5 import checker
 from c5.llm import FakeModel, LLMClient, Messages, OpenRouterBackend, strict_schema
 from c5.scene import (
     Attempt,
@@ -41,6 +44,7 @@ from c5.scene import (
     Dialogue,
     FeedbackRecord,
     PosePatch,
+    RelationClaim,
     Room,
     Scene,
     TokenUsage,
@@ -55,7 +59,8 @@ MAX_CHECKER_RETRIES = 2
 MODEL_ALIASES = {"flash": "deepseek/deepseek-v4-flash-0731", "fake": "fake"}
 
 ApplyFn = Callable[[Scene, BaseModel], Scene]
-CheckFn = Callable[[Scene, BaseModel, Scene], list[FeedbackRecord]]
+# (room, before, after, model output, earlier committed claims) -> feedback
+CheckFn = Callable[[Room, Scene, Scene, Any, Sequence[RelationClaim]], list[FeedbackRecord]]
 
 
 class Task(BaseModel):
@@ -78,11 +83,6 @@ def load_tasks(tasks_dir: Path, split: str | None = None) -> list[Task]:
 def passthrough_apply(scene: Scene, action: BaseModel) -> Scene:
     """Stand-in for solver + executor: leaves geometry untouched, bumps the version."""
     return scene.model_copy(update={"version": scene.version + 1})
-
-
-def no_check(before: Scene, action: BaseModel, after: Scene) -> list[FeedbackRecord]:
-    """Stand-in for the checker: reports nothing."""
-    return []
 
 
 def build_messages(room: Room, scene: Scene, history: list[str], text: str) -> Messages:
@@ -120,8 +120,9 @@ def run_turn(
     turn_idx: int,
     scene: Scene,
     history: list[str],
+    earlier_claims: Sequence[RelationClaim] = (),
     apply_fn: ApplyFn = passthrough_apply,
-    check_fn: CheckFn = no_check,
+    check_fn: CheckFn = checker.check,
 ) -> TurnLog:
     schema_model = schema_model_for(condition)
     schema = strict_schema(schema_model)
@@ -142,7 +143,7 @@ def run_turn(
         feedback: list[FeedbackRecord] = []
         if parsed is not None:
             scene_after = apply_fn(scene, parsed)
-            feedback = check_fn(scene, parsed, scene_after)
+            feedback = check_fn(task.room, scene, scene_after, parsed, earlier_claims)
         attempts.append(
             Attempt(
                 kind=kind, raw=res.text, parsed=parsed, schema_valid=parsed is not None,
@@ -165,8 +166,9 @@ def run_turn(
                 },
             ]
             continue
-        failed = [f for f in feedback if f.status == "unsatisfied"]
-        if condition in FEEDBACK_CONDITIONS and failed and checker_retries < MAX_CHECKER_RETRIES:
+        retry = checker.needs_retry(feedback)
+        if condition in FEEDBACK_CONDITIONS and retry and checker_retries < MAX_CHECKER_RETRIES:
+            failed = [f for f in feedback if f.status == "unsatisfied"]
             checker_retries += 1
             kind = "checker_retry"
             messages = messages + [
@@ -225,24 +227,33 @@ def append_log(path: Path, log: TurnLog) -> None:
         os.fsync(f.fileno())
 
 
+def committed_claims(log: TurnLog) -> list[RelationClaim]:
+    """Claims declared by the attempt that was committed for a turn (the last one)."""
+    parsed = log.attempts[-1].parsed if log.attempts else None
+    return checker.claims_of(parsed) if parsed is not None else []
+
+
 def run_cell(
     client: LLMClient, run_dir: Path, *, model: str, condition: str, seed: int, task: Task,
-    temperature: float = 0.0, apply_fn: ApplyFn = passthrough_apply, check_fn: CheckFn = no_check,
+    temperature: float = 0.0, apply_fn: ApplyFn = passthrough_apply,
+    check_fn: CheckFn = checker.check,
 ) -> int:
     """Run (or resume) one cell. Returns the number of turns executed in this call."""
     path = run_dir / f"{cell_id(model, condition, seed, task.dialogue.id)}.jsonl"
     done = read_completed(path)
     scene = done[-1].scene_after if done else task.scene
     history = [t.text for t in task.dialogue.turns[: len(done)]]
+    claims = [c for log in done for c in committed_claims(log)]
     executed = 0
     for idx in range(len(done), len(task.dialogue.turns)):
         log = run_turn(
             client, model=model, condition=condition, seed=seed, temperature=temperature,
-            task=task, turn_idx=idx, scene=scene, history=history, apply_fn=apply_fn,
-            check_fn=check_fn,
+            task=task, turn_idx=idx, scene=scene, history=history, earlier_claims=claims,
+            apply_fn=apply_fn, check_fn=check_fn,
         )
         append_log(path, log)
         scene = log.scene_after
+        claims += committed_claims(log)
         history.append(task.dialogue.turns[idx].text)
         executed += 1
     return executed
@@ -291,7 +302,8 @@ def write_manifest(run_dir: Path, config: dict[str, Any], run_id: str) -> None:
 def run_experiment(
     client: LLMClient, tasks: list[Task], *, models: list[str], conditions: list[str],
     seeds: list[int], runs_dir: Path, run_id: str | None = None, split: str | None = None,
-    temperature: float = 0.0, apply_fn: ApplyFn = passthrough_apply, check_fn: CheckFn = no_check,
+    temperature: float = 0.0, apply_fn: ApplyFn = passthrough_apply,
+    check_fn: CheckFn = checker.check,
 ) -> tuple[Path, int]:
     config = {
         "split": split, "models": models, "conditions": conditions, "seeds": seeds,
