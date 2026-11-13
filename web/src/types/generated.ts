@@ -106,6 +106,8 @@ export interface TurnLog {
 export interface TypedAction {
   op: "move" | "rotate" | "add" | "delete" | "swap" | "undo" | "nudge";
   obj: string | null;
+  /** Category of the object to add (add only). */
+  category: string | null;
   relation: "near" | "beside" | "left_of" | "right_of" | "in_front_of" | "behind" | "facing" | "against_wall" | "away_from" | "toward" | null;
   anchor: string | null;
   /** Metres for move/nudge, degrees for rotate. */

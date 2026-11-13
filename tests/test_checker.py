@@ -16,6 +16,11 @@ def box(id="a", x=2.5, z=2.0, yaw=0.0, w=1.0, d=1.0, cat="chair"):
     return Box(id=id, category=cat, x=x, z=z, yaw_deg=yaw, width=w, depth=d)
 
 
+def act(op, obj=None, relation=None, anchor=None, amount=None, category=None):
+    return TypedAction(op=op, obj=obj, category=category, relation=relation, anchor=anchor,
+                       amount=amount)
+
+
 def scene(*objs):
     return Scene(room_id="r", objects=list(objs), version=0)
 
@@ -268,10 +273,10 @@ def test_door_outside_room_is_unknown():
 
 
 def test_claims_and_targets():
-    typed = TypedAction(op="move", obj="a", relation="near", anchor="desk", amount=None)
+    typed = act("move", "a", relation="near", anchor="desk")
     assert ck.claims_of(typed) == [RelationClaim(subject="a", relation="near", anchor="desk")]
     assert ck.targets_of(typed) == {"a"}
-    swap = TypedAction(op="swap", obj="a", relation=None, anchor="b", amount=None)
+    swap = act("swap", "a", anchor="b")
     assert ck.claims_of(swap) == [] and ck.targets_of(swap) == {"a", "b"}
     patch = PosePatch(
         updates=[PoseUpdate(id="a", x=1, z=None, yaw_deg=None)], adds=[], deletes=["c"],
@@ -283,7 +288,7 @@ def test_claims_and_targets():
 def test_typed_and_direct_get_identical_feedback():
     a = box("a", x=4.6, z=2.0, w=0.4, d=0.4)
     s = scene(a, DESK)
-    typed = TypedAction(op="move", obj="a", relation="near", anchor="desk", amount=None)
+    typed = act("move", "a", relation="near", anchor="desk")
     patch = PosePatch(
         updates=[PoseUpdate(id="a", x=4.6, z=2.0, yaw_deg=0)], adds=[], deletes=[],
         intent=[RelationClaim(subject="a", relation="near", anchor="desk")],
@@ -296,7 +301,7 @@ def test_monotonicity_warns_but_does_not_retry():
     before = scene(chair, DESK)
     after = scene(chair, DESK.model_copy(update={"x": 1.0}))  # the desk moved away
     earlier = [RelationClaim(subject="chair", relation="near", anchor="desk")]
-    move_desk = TypedAction(op="move", obj="desk", relation=None, anchor=None, amount=None)
+    move_desk = act("move", "desk")
     records = ck.check(ROOM, before, after, move_desk, earlier)
     warn = by_source(records, "monotonicity")
     assert len(warn) == 1 and warn[0].failure_mode == "broke_earlier_intent"
@@ -310,19 +315,19 @@ def test_monotonicity_skips_superseded_relative_and_undo():
     after = scene(chair.model_copy(update={"x": 4.6}), DESK)
     earlier = [RelationClaim(subject="chair", relation="near", anchor="desk"),
                RelationClaim(subject="chair", relation="toward", anchor="desk")]
-    move_chair = TypedAction(op="move", obj="chair", relation=None, anchor=None, amount=None)
+    move_chair = act("move", "chair")
     assert by_source(ck.check(ROOM, before, after, move_chair, earlier), "monotonicity") == []
-    undo = TypedAction(op="undo", obj=None, relation=None, anchor=None, amount=None)
+    undo = act("undo")
     assert by_source(ck.check(ROOM, before, after, undo, earlier), "monotonicity") == []
 
 
 def test_needs_retry():
     a = box("a", x=4.6, z=2.0, w=0.4, d=0.4)
     s = scene(a, DESK)
-    far = TypedAction(op="move", obj="a", relation="near", anchor="desk", amount=None)
+    far = act("move", "a", relation="near", anchor="desk")
     assert ck.needs_retry(ck.check(ROOM, s, s, far))
     lamp = box("lamp", x=1.0, z=1.0, w=0.3, d=0.3, cat="lamp")
-    unknown = TypedAction(op="move", obj="a", relation="left_of", anchor="lamp", amount=None)
+    unknown = act("move", "a", relation="left_of", anchor="lamp")
     s2 = scene(a, lamp)
     assert not ck.needs_retry(ck.check(ROOM, s2, s2, unknown))
 
@@ -330,7 +335,7 @@ def test_needs_retry():
 def test_clean_scene_reports_satisfied_checks_in_order():
     a = box("a", x=3.1 + 0.2 + 0.2, z=2.0, w=0.4, d=0.4)
     s = scene(a, DESK)
-    typed = TypedAction(op="move", obj="a", relation="beside", anchor="desk", amount=None)
+    typed = act("move", "a", relation="beside", anchor="desk")
     records = ck.check(DOOR_ROOM, s, s, typed)
     assert [r.source for r in records] == ["collision", "bounds", "door_path", "intent"]
     assert all(ok(r) for r in records) and not ck.needs_retry(records)

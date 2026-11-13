@@ -59,8 +59,10 @@ def test_room_roundtrip():
 
 
 def test_typed_action_roundtrip():
-    roundtrip(TypedAction(op="move", obj="bed_1", relation="near", anchor="desk_1", amount=None))
-    roundtrip(TypedAction(op="undo", obj=None, relation=None, anchor=None, amount=None))
+    roundtrip(TypedAction(op="move", obj="bed_1", category=None, relation="near",
+                          anchor="desk_1", amount=None))
+    roundtrip(TypedAction(op="undo", obj=None, category=None, relation=None, anchor=None,
+                          amount=None))
 
 
 def test_pose_patch_roundtrip():
@@ -80,7 +82,8 @@ def test_feedback_and_turnlog_roundtrip():
         failure_mode="overlap", repair_hint="move a 0.2 m left",
     )
     roundtrip(fb)
-    action = TypedAction(op="rotate", obj="bed_1", relation=None, anchor=None, amount=90)
+    action = TypedAction(op="rotate", obj="bed_1", category=None, relation=None, anchor=None,
+                         amount=90)
     attempt = Attempt(
         kind="initial", raw="{}", parsed=action, schema_valid=True, feedback=[fb],
         tokens=TokenUsage(prompt=10, completion=5), cost=0.001, latency=0.2,
@@ -119,14 +122,14 @@ def test_invalid_values_rejected():
     with pytest.raises(ValidationError):
         Box(id="a", category="c", x=0, z=0, yaw_deg=0, width=0, depth=1)
     with pytest.raises(ValidationError):
-        TypedAction(op="explode", obj=None, relation=None, anchor=None, amount=None)
+        TypedAction(op="explode", obj=None, category=None, relation=None, anchor=None, amount=None)
     with pytest.raises(ValidationError):
         Room(id="r", width=1, depth=1, doors=[], extra_field=1)
 
 
 def test_relation_and_source_vocabulary_is_closed():
     with pytest.raises(ValidationError):
-        TypedAction(op="move", obj="a", relation="between", anchor="b", amount=None)
+        TypedAction(op="move", obj="a", category=None, relation="between", anchor="b", amount=None)
     with pytest.raises(ValidationError):
         RelationClaim(subject="a", relation="centered_on", anchor="b")
     with pytest.raises(ValidationError):
