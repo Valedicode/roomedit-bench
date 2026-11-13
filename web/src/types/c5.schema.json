@@ -215,6 +215,13 @@
           "title": "Repair Hint"
         },
         "source": {
+          "enum": [
+            "collision",
+            "bounds",
+            "door_path",
+            "intent",
+            "monotonicity"
+          ],
           "title": "Source",
           "type": "string"
         },
@@ -346,6 +353,18 @@
           "title": "Anchor"
         },
         "relation": {
+          "enum": [
+            "near",
+            "beside",
+            "left_of",
+            "right_of",
+            "in_front_of",
+            "behind",
+            "facing",
+            "against_wall",
+            "away_from",
+            "toward"
+          ],
           "title": "Relation",
           "type": "string"
         },
@@ -587,6 +606,18 @@
         "relation": {
           "anyOf": [
             {
+              "enum": [
+                "near",
+                "beside",
+                "left_of",
+                "right_of",
+                "in_front_of",
+                "behind",
+                "facing",
+                "against_wall",
+                "away_from",
+                "toward"
+              ],
               "type": "string"
             },
             {

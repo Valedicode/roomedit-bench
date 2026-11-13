@@ -166,7 +166,7 @@ def test_second_schema_failure_is_a_logged_noop(tmp_path, task):
 def failing_check(before, action, after):
     return [
         FeedbackRecord(
-            status="unsatisfied", source="stub", matched_ids=["chair_1"],
+            status="unsatisfied", source="intent", matched_ids=["chair_1"],
             failure_mode="stub", repair_hint="try again",
         )
     ]
