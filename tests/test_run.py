@@ -4,13 +4,15 @@ from pathlib import Path
 import pytest
 
 from c5 import run
+from c5.executor import Execution, execute
 from c5.llm import FakeModel, LLMClient
 from c5.scene import FeedbackRecord, RelationClaim, TurnLog
 
 FIXTURES = Path(__file__).parent / "fixtures"
 VALID = {
     "A": '{"updates":[],"adds":[],"deletes":[],"intent":[]}',
-    "B": '{"op":"undo","obj":null,"category":null,"relation":null,"anchor":null,"amount":null}',
+    "B": '{"op":"rotate","obj":"chair_1","category":null,"relation":null,"anchor":null,'
+         '"amount":0}',  # feasible and changes nothing
 }
 VALID["A+C"], VALID["B0"] = VALID["A"], VALID["B"]
 
@@ -88,16 +90,22 @@ def silent_check(room, before, after, output, earlier):
     return []  # one attempt per turn, so applies and turns line up
 
 
+def quiet_execute(room, history, output, catalogue):
+    """The real executor without its reports, so every turn takes exactly one attempt."""
+    return Execution(execute(room, history, output, catalogue).scene, [])
+
+
 def test_resume_after_interruption_matches_clean_run(tmp_path, task):
-    clean_dir, _ = run_all(tmp_path / "clean", task, check_fn=silent_check)
+    clean_dir, _ = run_all(tmp_path / "clean", task, check_fn=silent_check,
+                           apply_fn=quiet_execute)
 
     calls = {"n": 0}
 
-    def crashing_apply(scene, action):
+    def crashing_apply(*args):
         calls["n"] += 1
         if calls["n"] == 5:
             raise KeyboardInterrupt
-        return run.passthrough_apply(scene, action)
+        return quiet_execute(*args)
 
     broken = tmp_path / "broken"
     with pytest.raises(KeyboardInterrupt):
@@ -107,9 +115,9 @@ def test_resume_after_interruption_matches_clean_run(tmp_path, task):
 
     counted = {"n": 0}
 
-    def counting_apply(scene, action):
+    def counting_apply(*args):
         counted["n"] += 1
-        return run.passthrough_apply(scene, action)
+        return quiet_execute(*args)
 
     # fresh client + fresh cache: resume must come from the JSONL logs, not the cache
     run_dir, executed = run_all(
@@ -238,7 +246,7 @@ def test_earlier_claims_reach_the_checker_across_turns_and_resume(tmp_path, task
         seen.append(list(earlier))
         return []
 
-    def run_b(client, apply_fn=run.passthrough_apply):
+    def run_b(client, apply_fn=quiet_execute):
         return run.run_experiment(
             client, [task], models=["m"], conditions=["B"], seeds=[1], runs_dir=tmp_path,
             run_id="claims", apply_fn=apply_fn, check_fn=spy,
@@ -246,11 +254,11 @@ def test_earlier_claims_reach_the_checker_across_turns_and_resume(tmp_path, task
 
     calls = {"n": 0}
 
-    def crash_on_third(scene, action):
+    def crash_on_third(*args):
         calls["n"] += 1
         if calls["n"] == 3:
             raise KeyboardInterrupt
-        return run.passthrough_apply(scene, action)
+        return quiet_execute(*args)
 
     with pytest.raises(KeyboardInterrupt):
         run_b(make_client(tmp_path, FakeModel([NEAR])), crash_on_third)
@@ -265,3 +273,52 @@ def test_default_checker_feedback_is_logged_in_every_condition(tmp_path, task):
     for turns in read_logs(run_dir).values():
         valid = [a for t in turns for a in t.attempts if a.schema_valid]
         assert valid and all(a.feedback for a in valid)
+
+
+UNDO = '{"op":"undo","obj":null,"category":null,"relation":null,"anchor":null,"amount":null}'
+MOVE_FAR = (
+    '{"op":"move","obj":"chair_1","category":null,"relation":"away_from","anchor":"desk_1",'
+    '"amount":0.5}'
+)
+
+
+def test_typed_undo_restores_the_scene_across_turns(tmp_path, task):
+    client = make_client(tmp_path, FakeModel([MOVE_FAR, MOVE_FAR + " ", UNDO]))
+    run_dir, _ = run.run_experiment(
+        client, [task], models=["m"], conditions=["B0"], seeds=[1], runs_dir=tmp_path,
+        run_id="undo",
+    )
+    turns = next(iter(read_logs(run_dir).values()))
+    chair = [next(o for o in t.scene_after.objects if o.id == "chair_1") for t in turns]
+    start = next(o for o in task.scene.objects if o.id == "chair_1")
+    assert chair[0] != start and chair[1] != chair[0]  # two real moves
+    assert chair[2] == chair[0]  # undo restores the scene before the last change
+    assert [t.scene_after.version for t in turns] == [1, 2, 3]
+
+
+GHOST = (
+    '{"op":"move","obj":"ghost","category":null,"relation":"near","anchor":"desk_1",'
+    '"amount":null}'
+)
+
+
+@pytest.mark.parametrize(("condition", "n_attempts"), [("B0", 1), ("B", 3)])
+def test_infeasible_action_is_fed_back_only_with_feedback(tmp_path, task, condition, n_attempts):
+    client = make_client(tmp_path, FakeModel([GHOST + " " * i for i in range(3)]))
+    log = run.run_turn(
+        client, model="m", condition=condition, seed=1, temperature=0.0, task=task,
+        turn_idx=0, scene=task.scene, history=[],
+    )
+    assert len(log.attempts) == n_attempts
+    note = log.attempts[0].feedback[0]
+    assert note.failure_mode == "infeasible" and log.scene_after.objects == task.scene.objects
+
+
+def test_cli_reports_only_this_invocations_calls(tmp_path, capsys):
+    args = ["--split", "dev", "--models", "flash", "--seeds", "1", "--tasks-dir", str(FIXTURES),
+            "--runs-dir", str(tmp_path), "--run-id", "again"]
+    run.main(args)
+    capsys.readouterr()
+    run.main(args)  # everything is already done
+    out = capsys.readouterr().out
+    assert "0 turns run" in out and "(0 fresh calls" in out

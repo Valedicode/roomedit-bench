@@ -6,12 +6,15 @@ Layout of a run (``runs/<run_id>/``): ``manifest.json`` plus one JSONL file per 
 ``TurnLog`` per line. Re-running the same command resumes: finished turns are read back from the
 JSONL and skipped, a half-written last line is discarded.
 
-STAND-INS until the real modules exist (all injectable, all identical across conditions):
+STAND-IN until the real module exists (identical across conditions):
 * ``build_messages``: placeholder preamble. The condition prompts' final wording is Kevin's.
-* ``passthrough_apply``: no solver/executor yet, so it only bumps the scene version.
 
-The checker (``c5.checker.check``) runs after every valid attempt in all four conditions and its
-records are logged; only A+C and B see them and retry. Monotonicity warnings never cause a retry.
+Each valid attempt is applied by ``c5.executor.execute`` (patches as written; typed actions via
+the solver; undo from the committed scene history).
+
+The executor's reports and the checker's records (``c5.checker.check``) are logged for every
+valid attempt in all four conditions; only A+C and B see them and retry. Monotonicity
+warnings never cause a retry.
 
 Retry policy (hard rule 5): one schema-repair retry in all four conditions; up to two checker
 retries only in A+C and B.
@@ -28,7 +31,7 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from itertools import product
 from pathlib import Path
@@ -36,7 +39,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from c5 import checker
+from c5 import checker, executor
 from c5.llm import FakeModel, LLMClient, Messages, OpenRouterBackend, strict_schema
 from c5.scene import (
     Attempt,
@@ -59,7 +62,10 @@ MAX_CHECKER_RETRIES = 2
 # Short names for the CLI. Slugs are pinned in docs/prereg.md at freeze (price/slug unconfirmed).
 MODEL_ALIASES = {"flash": "deepseek/deepseek-v4-flash-0731", "fake": "fake"}
 
-ApplyFn = Callable[[Scene, BaseModel], Scene]
+# (room, committed scenes s_0..s_t, model output, catalogue) -> next scene + reports
+ApplyFn = Callable[
+    [Room, Sequence[Scene], Any, Mapping[str, CatalogueEntry]], executor.Execution
+]
 # (room, before, after, model output, earlier committed claims) -> feedback
 CheckFn = Callable[[Room, Scene, Scene, Any, Sequence[RelationClaim]], list[FeedbackRecord]]
 
@@ -80,11 +86,6 @@ def load_tasks(tasks_dir: Path, split: str | None = None) -> list[Task]:
 
 
 # ------------------------------------------------------------------------- stand-ins
-
-
-def passthrough_apply(scene: Scene, action: BaseModel) -> Scene:
-    """Stand-in for solver + executor: leaves geometry untouched, bumps the version."""
-    return scene.model_copy(update={"version": scene.version + 1})
 
 
 def build_messages(room: Room, scene: Scene, history: list[str], text: str) -> Messages:
@@ -122,8 +123,9 @@ def run_turn(
     turn_idx: int,
     scene: Scene,
     history: list[str],
+    past_scenes: Sequence[Scene] = (),
     earlier_claims: Sequence[RelationClaim] = (),
-    apply_fn: ApplyFn = passthrough_apply,
+    apply_fn: ApplyFn = executor.execute,
     check_fn: CheckFn = checker.check,
 ) -> TurnLog:
     schema_model = schema_model_for(condition)
@@ -131,6 +133,7 @@ def run_turn(
     messages = build_messages(task.room, scene, history, task.dialogue.turns[turn_idx].text)
     attempts: list[Attempt] = []
     schema_repairs = checker_retries = 0
+    catalogue = {e.category: e for e in task.catalogue}
     kind: AttemptKind = "initial"
     scene_after, parsed = scene, None
 
@@ -144,8 +147,9 @@ def run_turn(
             error = str(e)
         feedback: list[FeedbackRecord] = []
         if parsed is not None:
-            scene_after = apply_fn(scene, parsed)
-            feedback = check_fn(task.room, scene, scene_after, parsed, earlier_claims)
+            ex = apply_fn(task.room, [*past_scenes, scene], parsed, catalogue)
+            scene_after = ex.scene
+            feedback = ex.notes + check_fn(task.room, scene, scene_after, parsed, earlier_claims)
         attempts.append(
             Attempt(
                 kind=kind, raw=res.text, parsed=parsed, schema_valid=parsed is not None,
@@ -237,24 +241,24 @@ def committed_claims(log: TurnLog) -> list[RelationClaim]:
 
 def run_cell(
     client: LLMClient, run_dir: Path, *, model: str, condition: str, seed: int, task: Task,
-    temperature: float = 0.0, apply_fn: ApplyFn = passthrough_apply,
+    temperature: float = 0.0, apply_fn: ApplyFn = executor.execute,
     check_fn: CheckFn = checker.check,
 ) -> int:
     """Run (or resume) one cell. Returns the number of turns executed in this call."""
     path = run_dir / f"{cell_id(model, condition, seed, task.dialogue.id)}.jsonl"
     done = read_completed(path)
-    scene = done[-1].scene_after if done else task.scene
+    scenes = [task.scene] + [log.scene_after for log in done]
     history = [t.text for t in task.dialogue.turns[: len(done)]]
     claims = [c for log in done for c in committed_claims(log)]
     executed = 0
     for idx in range(len(done), len(task.dialogue.turns)):
         log = run_turn(
             client, model=model, condition=condition, seed=seed, temperature=temperature,
-            task=task, turn_idx=idx, scene=scene, history=history, earlier_claims=claims,
-            apply_fn=apply_fn, check_fn=check_fn,
+            task=task, turn_idx=idx, scene=scenes[-1], history=history, past_scenes=scenes[:-1],
+            earlier_claims=claims, apply_fn=apply_fn, check_fn=check_fn,
         )
         append_log(path, log)
-        scene = log.scene_after
+        scenes.append(log.scene_after)
         claims += committed_claims(log)
         history.append(task.dialogue.turns[idx].text)
         executed += 1
@@ -304,7 +308,7 @@ def write_manifest(run_dir: Path, config: dict[str, Any], run_id: str) -> None:
 def run_experiment(
     client: LLMClient, tasks: list[Task], *, models: list[str], conditions: list[str],
     seeds: list[int], runs_dir: Path, run_id: str | None = None, split: str | None = None,
-    temperature: float = 0.0, apply_fn: ApplyFn = passthrough_apply,
+    temperature: float = 0.0, apply_fn: ApplyFn = executor.execute,
     check_fn: CheckFn = checker.check,
 ) -> tuple[Path, int]:
     config = {
@@ -356,16 +360,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"no tasks for split {args.split!r} in {args.tasks_dir}", file=sys.stderr)
         return 1
     models = [MODEL_ALIASES.get(m, m) for m in args.models]
+    start = client.totals()
     t0 = time.perf_counter()
     run_dir, executed = run_experiment(
         client, tasks, models=models, conditions=args.conditions,
         seeds=list(range(1, args.seeds + 1)), runs_dir=args.runs_dir, run_id=args.run_id,
         split=args.split, temperature=args.temperature,
     )
-    totals = client.totals()
+    end = client.totals()  # the ledger is cumulative, so report this invocation's share
     print(
         f"{run_dir}: {executed} turns run in {time.perf_counter() - t0:.1f}s "
-        f"({totals['calls']} fresh calls, ${totals['cost']:.4f}, "
+        f"({end['calls'] - start['calls']} fresh calls, ${end['cost'] - start['cost']:.4f}, "
         f"cache {client.hits} hit / {client.misses} miss)"
     )
     client.close()
