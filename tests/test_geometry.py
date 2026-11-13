@@ -44,7 +44,7 @@ def test_yaw_convention_matches_threejs():
     # three.js rotation.y = +90 deg takes local +z (front) to world +x ...
     assert np.allclose(g.front_vector(box(yaw_deg=0)), [0, 1])
     assert np.allclose(g.front_vector(box(yaw_deg=90)), [1, 0], atol=1e-12)
-    # ... and local +x (right) to world -z
+    # ... and local +x (the object's left) to world -z
     assert np.allclose(g.axes(box(yaw_deg=90))[0], [0, -1], atol=1e-12)
 
 
@@ -121,6 +121,42 @@ def test_rotated_box_in_diagonal_gap_does_not_overlap():
 def test_overlap_monotone_in_tolerance(a, b):
     if g.overlaps(a, b, tolerance=0.1):
         assert g.overlaps(a, b, tolerance=0.01)
+
+
+# ---------------------------------------------------------------- distance
+
+
+def test_distance_known_cases():
+    assert math.isclose(g.distance(box(), box(x=2.5)), 1.5)  # side by side, 1.5 m gap
+    assert math.isclose(g.distance(box(), box(x=2, z=2)), math.sqrt(2))  # corner to corner
+    assert g.distance(box(), box(x=1.0)) == 0.0  # touching
+    assert g.distance(box(), box(x=0.3)) == 0.0  # overlapping
+    # edge to edge, not centre to centre: centres are 3 m apart, edges 2 m
+    assert math.isclose(g.distance(box(), box(z=3)), 2.0)
+
+
+@given(boxes, boxes)
+def test_distance_symmetric_and_bounded(a, b):
+    d = g.distance(a, b)
+    assert d >= 0
+    assert math.isclose(d, g.distance(b, a), abs_tol=1e-9)
+    assert d <= math.hypot(a.x - b.x, a.z - b.z) + 1e-9
+
+
+@given(boxes, boxes, yaw, coord, coord)
+def test_distance_invariant_under_rigid_motion(a, b, angle, dx, dz):
+    d0 = g.distance(a, b)
+    d1 = g.distance(rigid(a, angle, dx, dz), rigid(b, angle, dx, dz))
+    assert math.isclose(d0, d1, abs_tol=1e-7)
+
+
+@given(boxes, boxes)
+def test_distance_consistent_with_sat(a, b):
+    p = g.penetration(a, b)
+    d = g.distance(a, b)
+    assert (d == 0.0) == (p >= 0)
+    if p < 0:
+        assert d >= -p - 1e-9  # SAT separation is a lower bound on the true gap
 
 
 # ---------------------------------------------------------------- bounds

@@ -38,7 +38,10 @@ def front_vector(box: Box) -> Array:
 
 
 def axes(box: Box) -> tuple[Array, Array]:
-    """World-space unit vectors of the box's local x (right) and z (front) axes."""
+    """World-space unit vectors of the box's local x and z (front) axes.
+
+    With front = +z and y up, local +x points to the object's *left*.
+    """
     t = yaw_rad(box)
     c, s = math.cos(t), math.sin(t)
     return np.array([c, -s]), np.array([s, c])
@@ -73,6 +76,25 @@ def penetration(a: Box, b: Box) -> float:
         overlap = min(ra.max(), rb.max()) - max(ra.min(), rb.min())
         best = min(best, overlap)
     return float(best)
+
+
+def _point_segment(p: Array, s0: Array, s1: Array) -> float:
+    seg = s1 - s0
+    t = float(np.clip((p - s0) @ seg / (seg @ seg), 0.0, 1.0))
+    return float(np.linalg.norm(p - (s0 + t * seg)))
+
+
+def distance(a: Box, b: Box) -> float:
+    """Exact edge-to-edge distance between two boxes, in metres (0.0 if touching or overlapping)."""
+    if penetration(a, b) >= 0:
+        return 0.0
+    pa, pb = corners(a), corners(b)
+    best = math.inf
+    for src, dst in ((pa, pb), (pb, pa)):
+        for p in src:
+            for i in range(4):
+                best = min(best, _point_segment(p, dst[i], dst[(i + 1) % 4]))
+    return best
 
 
 def overlaps(a: Box, b: Box, tolerance: float) -> bool:
