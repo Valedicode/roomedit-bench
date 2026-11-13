@@ -1,0 +1,60 @@
+# Relations and thresholds
+
+This file is the only source of thresholds. Frame and axes: see `conventions.md`.
+`a` is the subject, `b` the anchor. An anchor may also be a wall (`north`, `south`, `east`,
+`west`). "Local frame of b" means b's own axes, never the camera's.
+
+## Vocabulary (closed set)
+
+`near`, `beside`, `left_of`, `right_of`, `in_front_of`, `behind`, `facing`, `against_wall`,
+`away_from`, `toward`. Typed actions and declared intent use exactly these names.
+`between` and `centered_on` are out of scope for v1.
+
+## Position relations
+
+Let `(lx, lz)` be a's centre in b's local frame (`lx` > 0 is b's left, `lz` > 0 is b's front).
+
+| Relation | Holds when |
+|---|---|
+| `near(a, b)` | edge-to-edge distance between a and b is **< 0.50 m** |
+| `left_of(a, b)` | `lx > 0` and `lx ≥ abs(lz)` (a lies in b's left 90° sector) |
+| `right_of(a, b)` | `lx < 0` and `−lx ≥ abs(lz)` |
+| `in_front_of(a, b)` | `lz > 0` and `lz > abs(lx)` |
+| `behind(a, b)` | `lz < 0` and `−lz > abs(lx)` |
+| `beside(a, b)` | (`left_of` or `right_of`) and `near` |
+
+If b has no meaningful front (lamp, round table), `beside` reduces to `near` and tasks do not use
+the directional relations with it.
+
+## Orientation relations
+
+| Relation | Holds when |
+|---|---|
+| `facing(a, b)` | the angle between a's front and the direction from a's centre to b's centre is **≤ 15°** |
+| `against_wall(a)` | both back corners of a (local −z side) are **≤ 0.05 m** from one wall, and a's front is within **5°** of that wall's inward normal. Naming a wall restricts it to that wall |
+
+## Relative relations (corrections)
+
+Compared with the scene before the current turn. `δ` defaults to **0.10 m**.
+
+| Relation | Holds when |
+|---|---|
+| `away_from(a, b)` | edge-to-edge distance (or distance to the wall plane) grew by **≥ δ** |
+| `toward(a, b)` | the same distance shrank by **≥ δ** |
+
+Gold for corrections uses these minimum changes plus the earlier constraints still holding, not an
+exact target pose.
+
+## Change and preservation
+
+An object counts as **moved** if its centre shifted by **> 0.05 m** or its yaw changed by
+**> 5°**. Unintended changes (UCR) are moved objects that the turn did not target. Also report mean
+displacement of untargeted objects.
+
+## Physical validity
+
+| Check | Threshold |
+|---|---|
+| collision | interpenetration **> 0.02 m** between any two boxes |
+| bounds | any corner outside the room by more than **0.01 m** |
+| door path | a **0.80 m** wide path on a **0.05 m** grid. A door's start point is **0.50 m** into the room from the door's centre, along the wall's inward normal. A door is blocked when the walkable region at its start point is not part of the largest walkable region |
