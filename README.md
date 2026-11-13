@@ -24,7 +24,7 @@ c5/                 Python core
 tests/              pytest + hypothesis; tests/fixtures/ holds a tiny hand-made task
 tasks/              rooms, dialogues, gold (tracked on purpose; frozen at tag v-freeze)
 runs/               cached model calls and JSONL run logs (tracked on purpose)
-docs/               source-of-truth docs (relations, conventions, prereg, demo)
+docs/               source-of-truth docs (relations, prereg, demo)
 web/                Next.js + TypeScript viewer (pnpm)
 ```
 
@@ -100,8 +100,3 @@ model x condition x seed x dialogue. Re-running the same command resumes where i
 changing the config under an existing `--run-id` is refused. LLM calls are cached in
 `runs/llm_cache.sqlite`, so re-runs cost nothing. The prompt, executor and checker are
 stand-ins (marked in `run.py`) until those modules land.
-
-## Docs
-
-Conventions (units, yaw, room frame), relation definitions and thresholds, the pre-registration
-and the demo spec live in `docs/`: `conventions.md`, `relations.md`, `prereg.md`, `demo.md`.
