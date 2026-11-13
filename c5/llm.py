@@ -1,0 +1,278 @@
+"""The only place LLM calls are made.
+
+* ``OpenRouterBackend``: OpenAI SDK pointed at OpenRouter, ``response_format`` json_schema with
+  ``strict: true``.
+* ``FakeModel``: deterministic offline backend for tests and the sample runner.
+* ``LLMClient``: backend + SQLite cache keyed by SHA-256 of (model, messages, schema,
+  temperature, seed) + a per-call token/cost ledger.
+
+A cache hit returns the originally recorded text, tokens, cost and latency (``cached=True``) so
+tables rebuilt from cached runs are identical; the ledger records hits with zero new spend.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import random
+import sqlite3
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+from pydantic import BaseModel
+
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_CACHE_PATH = Path("runs") / "llm_cache.sqlite"
+
+Messages = list[dict[str, str]]
+
+
+@dataclass(frozen=True)
+class Completion:
+    """What a backend returns for one call."""
+
+    text: str
+    prompt_tokens: int
+    completion_tokens: int
+    cost: float
+
+
+@dataclass(frozen=True)
+class LLMResult:
+    text: str
+    prompt_tokens: int
+    completion_tokens: int
+    cost: float
+    latency: float
+    cached: bool
+    key: str
+
+    def parse[T: BaseModel](self, model_cls: type[T]) -> T:
+        return model_cls.model_validate_json(self.text)
+
+
+class Backend(Protocol):
+    def complete(
+        self, model: str, messages: Messages, schema: dict[str, Any], temperature: float, seed: int
+    ) -> Completion: ...
+
+
+# --------------------------------------------------------------------------- schema helpers
+
+
+def strict_schema(model_cls: type[BaseModel]) -> dict[str, Any]:
+    """JSON Schema for ``model_cls`` in the form strict structured outputs accept.
+
+    Every object lists all its properties as required and forbids extra properties; ``default``
+    and ``title`` noise is dropped.
+    """
+
+    def fix(node: Any) -> Any:
+        if isinstance(node, dict):
+            out = {k: fix(v) for k, v in node.items() if k not in ("default", "title")}
+            if out.get("type") == "object" or "properties" in out:
+                props = out.get("properties", {})
+                out["properties"] = props
+                out["required"] = list(props)
+                out["additionalProperties"] = False
+            return out
+        if isinstance(node, list):
+            return [fix(v) for v in node]
+        return node
+
+    return fix(model_cls.model_json_schema())
+
+
+def cache_key(
+    model: str, messages: Messages, schema: dict[str, Any], temperature: float, seed: int
+) -> str:
+    payload = {
+        "model": model,
+        "messages": messages,
+        "schema": schema,
+        "temperature": temperature,
+        "seed": seed,
+    }
+    blob = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+# --------------------------------------------------------------------------- backends
+
+
+class OpenRouterBackend:
+    """OpenAI SDK -> OpenRouter, strict json_schema structured output."""
+
+    def __init__(self, api_key: str | None = None, client: Any = None) -> None:
+        if client is None:
+            from openai import OpenAI
+
+            key = api_key or os.environ.get("OPENROUTER_API_KEY")
+            if not key:
+                raise RuntimeError("OPENROUTER_API_KEY is not set (see .env.example)")
+            client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=key)
+        self.client = client
+
+    def complete(
+        self, model: str, messages: Messages, schema: dict[str, Any], temperature: float, seed: int
+    ) -> Completion:
+        resp = self.client.chat.completions.create(
+            model=model,
+            messages=messages,
+            temperature=temperature,
+            seed=seed,
+            response_format={
+                "type": "json_schema",
+                "json_schema": {"name": "response", "strict": True, "schema": schema},
+            },
+            extra_body={"provider": {"require_parameters": True}, "usage": {"include": True}},
+        )
+        usage = resp.usage
+        return Completion(
+            text=resp.choices[0].message.content or "",
+            prompt_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
+            completion_tokens=int(getattr(usage, "completion_tokens", 0) or 0),
+            cost=float(getattr(usage, "cost", 0.0) or 0.0),
+        )
+
+
+class FakeModel:
+    """Deterministic offline backend.
+
+    By default it emits a schema-valid instance generated from the request schema, seeded by the
+    request hash, so identical requests give identical output. Pass ``responses`` (a list of
+    strings consumed in order, or a callable ``(model, messages, schema) -> str``) to script
+    exact outputs, e.g. to provoke schema-repair retries.
+    """
+
+    def __init__(self, responses: list[str] | Any = None) -> None:
+        self.responses = responses
+        self.calls = 0
+
+    def complete(
+        self, model: str, messages: Messages, schema: dict[str, Any], temperature: float, seed: int
+    ) -> Completion:
+        self.calls += 1
+        if callable(self.responses):
+            text = self.responses(model, messages, schema)
+        elif self.responses:
+            text = self.responses[(self.calls - 1) % len(self.responses)]
+        else:
+            rng = random.Random(cache_key(model, messages, schema, temperature, seed))
+            text = json.dumps(_generate(schema, schema, rng), sort_keys=True)
+        prompt = sum(len(m["content"]) for m in messages) // 4 + 1
+        return Completion(text, prompt, len(text) // 4 + 1, 0.0)
+
+
+def _generate(node: dict[str, Any], root: dict[str, Any], rng: random.Random) -> Any:
+    if "$ref" in node:
+        target: Any = root
+        for part in node["$ref"].lstrip("#/").split("/"):
+            target = target[part]
+        return _generate(target, root, rng)
+    if "const" in node:
+        return node["const"]
+    if "enum" in node:
+        return rng.choice(node["enum"])
+    if "anyOf" in node:
+        return _generate(rng.choice(node["anyOf"]), root, rng)
+    t = node.get("type")
+    if t == "object":
+        return {k: _generate(v, root, rng) for k, v in node.get("properties", {}).items()}
+    if t == "array":
+        return [_generate(node.get("items", {}), root, rng) for _ in range(rng.randint(0, 1))]
+    if t == "string":
+        return rng.choice(["obj_1", "obj_2", "near", "wall"])
+    if t == "integer":
+        return rng.randint(0, 3)
+    if t == "number":
+        return round(rng.uniform(0.1, 3.0), 2)
+    if t == "boolean":
+        return rng.random() < 0.5
+    return None
+
+
+# --------------------------------------------------------------------------- client + cache
+
+
+class LLMClient:
+    """Cached, logged access to a backend. All experiment LLM calls go through ``call``."""
+
+    def __init__(self, backend: Backend, cache_path: str | Path = DEFAULT_CACHE_PATH) -> None:
+        self.backend = backend
+        self.cache_path = Path(cache_path)
+        if str(cache_path) != ":memory:":
+            self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(str(cache_path))
+        self.db.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS cache (
+                key TEXT PRIMARY KEY, model TEXT, text TEXT,
+                prompt_tokens INTEGER, completion_tokens INTEGER, cost REAL, latency REAL);
+            CREATE TABLE IF NOT EXISTS calls (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, key TEXT, model TEXT,
+                cached INTEGER, prompt_tokens INTEGER, completion_tokens INTEGER,
+                cost REAL, latency REAL);
+            """
+        )
+        self.db.commit()
+        self.hits = 0
+        self.misses = 0
+
+    def call(
+        self,
+        model: str,
+        messages: Messages,
+        schema: dict[str, Any],
+        temperature: float = 0.0,
+        seed: int = 0,
+    ) -> LLMResult:
+        key = cache_key(model, messages, schema, temperature, seed)
+        row = self.db.execute(
+            "SELECT text, prompt_tokens, completion_tokens, cost, latency FROM cache WHERE key=?",
+            (key,),
+        ).fetchone()
+        if row is not None:
+            self.hits += 1
+            result = LLMResult(*row, cached=True, key=key)
+            self._log(result, model, spent=False)
+            return result
+        self.misses += 1
+        start = time.perf_counter()
+        comp = self.backend.complete(model, messages, schema, temperature, seed)
+        latency = time.perf_counter() - start
+        self.db.execute(
+            "INSERT INTO cache VALUES (?,?,?,?,?,?,?)",
+            (key, model, comp.text, comp.prompt_tokens, comp.completion_tokens, comp.cost, latency),
+        )
+        result = LLMResult(
+            comp.text, comp.prompt_tokens, comp.completion_tokens, comp.cost, latency,
+            cached=False, key=key,
+        )
+        self._log(result, model, spent=True)
+        return result
+
+    def _log(self, r: LLMResult, model: str, spent: bool) -> None:
+        self.db.execute(
+            "INSERT INTO calls (ts, key, model, cached, prompt_tokens, completion_tokens, cost,"
+            " latency) VALUES (?,?,?,?,?,?,?,?)",
+            (
+                time.time(), r.key, model, int(not spent), r.prompt_tokens, r.completion_tokens,
+                r.cost if spent else 0.0, r.latency if spent else 0.0,
+            ),
+        )
+        self.db.commit()
+
+    def totals(self) -> dict[str, float]:
+        """Fresh (non-cached) spend so far, from the ledger."""
+        n, p, c, cost = self.db.execute(
+            "SELECT COUNT(*), COALESCE(SUM(prompt_tokens),0), COALESCE(SUM(completion_tokens),0),"
+            " COALESCE(SUM(cost),0) FROM calls WHERE cached=0"
+        ).fetchone()
+        return {"calls": n, "prompt_tokens": p, "completion_tokens": c, "cost": cost}
+
+    def close(self) -> None:
+        self.db.close()
