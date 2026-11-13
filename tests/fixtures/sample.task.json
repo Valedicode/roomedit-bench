@@ -14,6 +14,10 @@
       {"id": "chair_1", "category": "chair", "x": 1.6, "z": 0.6, "yaw_deg": 270, "width": 0.5, "depth": 0.5}
     ]
   },
+  "catalogue": [
+    {"category": "chair", "width": 0.5, "depth": 0.5},
+    {"category": "lamp", "width": 0.3, "depth": 0.3}
+  ],
   "dialogue": {
     "id": "fx_dialogue_1",
     "room_id": "fx_room_1",

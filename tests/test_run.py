@@ -10,7 +10,7 @@ from c5.scene import FeedbackRecord, RelationClaim, TurnLog
 FIXTURES = Path(__file__).parent / "fixtures"
 VALID = {
     "A": '{"updates":[],"adds":[],"deletes":[],"intent":[]}',
-    "B": '{"op":"undo","obj":null,"relation":null,"anchor":null,"amount":null}',
+    "B": '{"op":"undo","obj":null,"category":null,"relation":null,"anchor":null,"amount":null}',
 }
 VALID["A+C"], VALID["B0"] = VALID["A"], VALID["B"]
 
@@ -225,7 +225,10 @@ def test_monotonicity_warning_alone_does_not_retry(tmp_path, task, condition):
     assert log.attempts[0].feedback[0].source == "monotonicity"
 
 
-NEAR = '{"op":"move","obj":"chair_1","relation":"near","anchor":"desk_1","amount":null}'
+NEAR = (
+    '{"op":"move","obj":"chair_1","category":null,"relation":"near","anchor":"desk_1",'
+    '"amount":null}'
+)
 
 
 def test_earlier_claims_reach_the_checker_across_turns_and_resume(tmp_path, task):

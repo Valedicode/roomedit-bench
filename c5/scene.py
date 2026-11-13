@@ -87,9 +87,18 @@ class TypedAction(_Model):
 
     op: Op
     obj: str | None
+    category: str | None = Field(description="Category of the object to add (add only).")
     relation: Relation | None
     anchor: str | None
     amount: float | None = Field(description="Metres for move/nudge, degrees for rotate.")
+
+
+class CatalogueEntry(_Model):
+    """Footprint of a category, used when a typed ``add`` places a new object."""
+
+    category: str
+    width: float = Field(gt=0)
+    depth: float = Field(gt=0)
 
 
 class RelationClaim(_Model):

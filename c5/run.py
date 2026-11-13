@@ -41,6 +41,7 @@ from c5.llm import FakeModel, LLMClient, Messages, OpenRouterBackend, strict_sch
 from c5.scene import (
     Attempt,
     AttemptKind,
+    CatalogueEntry,
     Dialogue,
     FeedbackRecord,
     PosePatch,
@@ -64,11 +65,12 @@ CheckFn = Callable[[Room, Scene, Scene, Any, Sequence[RelationClaim]], list[Feed
 
 
 class Task(BaseModel):
-    """A room, its starting scene and one dialogue (no gold)."""
+    """A room, its starting scene, one dialogue (no gold) and the size catalogue for adds."""
 
     room: Room
     scene: Scene
     dialogue: Dialogue
+    catalogue: list[CatalogueEntry] = []
 
 
 def load_tasks(tasks_dir: Path, split: str | None = None) -> list[Task]:
