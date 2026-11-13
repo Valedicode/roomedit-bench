@@ -1,0 +1,124 @@
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+from pydantic import ValidationError
+
+from c5.scene import (
+    Attempt,
+    Box,
+    Dialogue,
+    Door,
+    FeedbackRecord,
+    PosePatch,
+    PoseUpdate,
+    RelationClaim,
+    Room,
+    Scene,
+    TokenUsage,
+    Turn,
+    TurnLog,
+    TypedAction,
+)
+
+finite = st.floats(min_value=-100, max_value=100, allow_nan=False, allow_infinity=False)
+size = st.floats(min_value=0.05, max_value=10, allow_nan=False, allow_infinity=False)
+ident = st.text(alphabet="abcdefgh_0123456789", min_size=1, max_size=8)
+
+boxes = st.builds(
+    Box, id=ident, category=ident, x=finite, z=finite, yaw_deg=finite, width=size, depth=size
+)
+
+
+def roundtrip(obj):
+    cls = type(obj)
+    assert cls.model_validate_json(obj.model_dump_json()) == obj
+    assert cls.model_validate(obj.model_dump(mode="json")) == obj
+
+
+@given(boxes)
+def test_box_roundtrip(box):
+    roundtrip(box)
+
+
+@given(st.lists(boxes, max_size=6, unique_by=lambda b: b.id), st.integers(0, 50))
+def test_scene_roundtrip(objs, version):
+    roundtrip(Scene(room_id="r1", objects=objs, version=version))
+
+
+def make_scene():
+    return Scene(
+        room_id="r1",
+        objects=[Box(id="bed_1", category="bed", x=1, z=2, yaw_deg=90, width=1.6, depth=2.0)],
+        version=0,
+    )
+
+
+def test_room_roundtrip():
+    door = Door(id="d1", wall="south", offset=1, width=0.9)
+    roundtrip(Room(id="r1", width=4, depth=5, doors=[door]))
+
+
+def test_typed_action_roundtrip():
+    roundtrip(TypedAction(op="move", obj="bed_1", relation="near", anchor="desk_1", amount=None))
+    roundtrip(TypedAction(op="undo", obj=None, relation=None, anchor=None, amount=None))
+
+
+def test_pose_patch_roundtrip():
+    roundtrip(
+        PosePatch(
+            updates=[PoseUpdate(id="bed_1", x=2.0, z=None, yaw_deg=45)],
+            adds=[],
+            deletes=["lamp_1"],
+            intent=[RelationClaim(subject="bed_1", relation="against_wall", anchor=None)],
+        )
+    )
+
+
+def test_feedback_and_turnlog_roundtrip():
+    fb = FeedbackRecord(
+        status="unsatisfied", source="collision", matched_ids=["a", "b"],
+        failure_mode="overlap", repair_hint="move a 0.2 m left",
+    )
+    roundtrip(fb)
+    action = TypedAction(op="rotate", obj="bed_1", relation=None, anchor=None, amount=90)
+    attempt = Attempt(
+        kind="initial", raw="{}", parsed=action, schema_valid=True, feedback=[fb],
+        tokens=TokenUsage(prompt=10, completion=5), cost=0.001, latency=0.2,
+    )
+    log = TurnLog(
+        dialogue_id="d1", turn_idx=0, condition="B", model="fake", seed=1, attempts=[attempt],
+        scene_after=make_scene(), tokens=TokenUsage(prompt=10, completion=5), cost=0.001,
+        latency=0.2,
+    )
+    roundtrip(log)
+    again = TurnLog.model_validate_json(log.model_dump_json())
+    assert isinstance(again.attempts[0].parsed, TypedAction)
+
+
+def test_attempt_parses_pose_patch_not_typed_action():
+    patch = PosePatch(updates=[], adds=[], deletes=[], intent=[])
+    att = Attempt(
+        kind="initial", raw="{}", parsed=patch, schema_valid=True, feedback=[],
+        tokens=TokenUsage(), cost=0, latency=0,
+    )
+    assert isinstance(Attempt.model_validate_json(att.model_dump_json()).parsed, PosePatch)
+
+
+def test_dialogue_roundtrip():
+    turns = [Turn(idx=0, text="hi", type="simple")]
+    roundtrip(Dialogue(id="d1", room_id="r1", split="dev", turns=turns))
+
+
+def test_duplicate_ids_rejected():
+    b = make_scene().objects[0]
+    with pytest.raises(ValidationError):
+        Scene(room_id="r1", objects=[b, b], version=0)
+
+
+def test_invalid_values_rejected():
+    with pytest.raises(ValidationError):
+        Box(id="a", category="c", x=0, z=0, yaw_deg=0, width=0, depth=1)
+    with pytest.raises(ValidationError):
+        TypedAction(op="explode", obj=None, relation=None, anchor=None, amount=None)
+    with pytest.raises(ValidationError):
+        Room(id="r", width=1, depth=1, doors=[], extra_field=1)

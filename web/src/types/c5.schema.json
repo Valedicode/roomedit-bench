@@ -1,0 +1,611 @@
+{
+  "$defs": {
+    "Attempt": {
+      "additionalProperties": false,
+      "properties": {
+        "cost": {
+          "title": "Cost",
+          "type": "number"
+        },
+        "feedback": {
+          "items": {
+            "$ref": "#/$defs/FeedbackRecord"
+          },
+          "title": "Feedback",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "initial",
+            "schema_repair",
+            "checker_retry"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "latency": {
+          "title": "Latency",
+          "type": "number"
+        },
+        "parsed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TypedAction"
+            },
+            {
+              "$ref": "#/$defs/PosePatch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parsed"
+        },
+        "raw": {
+          "title": "Raw",
+          "type": "string"
+        },
+        "schema_valid": {
+          "title": "Schema Valid",
+          "type": "boolean"
+        },
+        "tokens": {
+          "$ref": "#/$defs/TokenUsage"
+        }
+      },
+      "required": [
+        "kind",
+        "raw",
+        "parsed",
+        "schema_valid",
+        "feedback",
+        "tokens",
+        "cost",
+        "latency"
+      ],
+      "title": "Attempt",
+      "type": "object"
+    },
+    "Box": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "depth": {
+          "exclusiveMinimum": 0,
+          "title": "Depth",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        },
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "yaw_deg": {
+          "title": "Yaw Deg",
+          "type": "number"
+        },
+        "z": {
+          "title": "Z",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "x",
+        "z",
+        "yaw_deg",
+        "width",
+        "depth"
+      ],
+      "title": "Box",
+      "type": "object"
+    },
+    "Dialogue": {
+      "additionalProperties": false,
+      "description": "A user dialogue. Gold constraints are deliberately not part of this model.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "room_id": {
+          "title": "Room Id",
+          "type": "string"
+        },
+        "split": {
+          "title": "Split",
+          "type": "string"
+        },
+        "turns": {
+          "items": {
+            "$ref": "#/$defs/Turn"
+          },
+          "title": "Turns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "room_id",
+        "split",
+        "turns"
+      ],
+      "title": "Dialogue",
+      "type": "object"
+    },
+    "Door": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "offset": {
+          "description": "Centre of the door along its wall, in metres.",
+          "title": "Offset",
+          "type": "number"
+        },
+        "wall": {
+          "enum": [
+            "north",
+            "south",
+            "east",
+            "west"
+          ],
+          "title": "Wall",
+          "type": "string"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "wall",
+        "offset",
+        "width"
+      ],
+      "title": "Door",
+      "type": "object"
+    },
+    "FeedbackRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "failure_mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Failure Mode"
+        },
+        "matched_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Matched Ids",
+          "type": "array"
+        },
+        "repair_hint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Repair Hint"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "satisfied",
+            "unsatisfied",
+            "unknown"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "source",
+        "matched_ids",
+        "failure_mode",
+        "repair_hint"
+      ],
+      "title": "FeedbackRecord",
+      "type": "object"
+    },
+    "PosePatch": {
+      "additionalProperties": false,
+      "description": "Direct pose edit (conditions A and A+C). ``intent`` is checked but never executed.",
+      "properties": {
+        "adds": {
+          "items": {
+            "$ref": "#/$defs/Box"
+          },
+          "title": "Adds",
+          "type": "array"
+        },
+        "deletes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Deletes",
+          "type": "array"
+        },
+        "intent": {
+          "items": {
+            "$ref": "#/$defs/RelationClaim"
+          },
+          "title": "Intent",
+          "type": "array"
+        },
+        "updates": {
+          "items": {
+            "$ref": "#/$defs/PoseUpdate"
+          },
+          "title": "Updates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "updates",
+        "adds",
+        "deletes",
+        "intent"
+      ],
+      "title": "PosePatch",
+      "type": "object"
+    },
+    "PoseUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "X"
+        },
+        "yaw_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Yaw Deg"
+        },
+        "z": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Z"
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "z",
+        "yaw_deg"
+      ],
+      "title": "PoseUpdate",
+      "type": "object"
+    },
+    "RelationClaim": {
+      "additionalProperties": false,
+      "description": "A relation the model says its edit establishes (declared intent).",
+      "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Anchor"
+        },
+        "relation": {
+          "title": "Relation",
+          "type": "string"
+        },
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "relation",
+        "anchor"
+      ],
+      "title": "RelationClaim",
+      "type": "object"
+    },
+    "Room": {
+      "additionalProperties": false,
+      "properties": {
+        "depth": {
+          "description": "Extent along z, metres.",
+          "exclusiveMinimum": 0,
+          "title": "Depth",
+          "type": "number"
+        },
+        "doors": {
+          "items": {
+            "$ref": "#/$defs/Door"
+          },
+          "title": "Doors",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "width": {
+          "description": "Extent along x, metres.",
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "width",
+        "depth",
+        "doors"
+      ],
+      "title": "Room",
+      "type": "object"
+    },
+    "Scene": {
+      "additionalProperties": false,
+      "properties": {
+        "objects": {
+          "items": {
+            "$ref": "#/$defs/Box"
+          },
+          "title": "Objects",
+          "type": "array"
+        },
+        "room_id": {
+          "title": "Room Id",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 0,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "room_id",
+        "objects",
+        "version"
+      ],
+      "title": "Scene",
+      "type": "object"
+    },
+    "TokenUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "completion": {
+          "default": 0,
+          "title": "Completion",
+          "type": "integer"
+        },
+        "prompt": {
+          "default": 0,
+          "title": "Prompt",
+          "type": "integer"
+        }
+      },
+      "title": "TokenUsage",
+      "type": "object"
+    },
+    "Turn": {
+      "additionalProperties": false,
+      "properties": {
+        "idx": {
+          "title": "Idx",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "idx",
+        "text",
+        "type"
+      ],
+      "title": "Turn",
+      "type": "object"
+    },
+    "TurnLog": {
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "items": {
+            "$ref": "#/$defs/Attempt"
+          },
+          "title": "Attempts",
+          "type": "array"
+        },
+        "condition": {
+          "enum": [
+            "A",
+            "A+C",
+            "B0",
+            "B"
+          ],
+          "title": "Condition",
+          "type": "string"
+        },
+        "cost": {
+          "title": "Cost",
+          "type": "number"
+        },
+        "dialogue_id": {
+          "title": "Dialogue Id",
+          "type": "string"
+        },
+        "latency": {
+          "title": "Latency",
+          "type": "number"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "scene_after": {
+          "$ref": "#/$defs/Scene"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "integer"
+        },
+        "tokens": {
+          "$ref": "#/$defs/TokenUsage"
+        },
+        "turn_idx": {
+          "title": "Turn Idx",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dialogue_id",
+        "turn_idx",
+        "condition",
+        "model",
+        "seed",
+        "attempts",
+        "scene_after",
+        "tokens",
+        "cost",
+        "latency"
+      ],
+      "title": "TurnLog",
+      "type": "object"
+    },
+    "TypedAction": {
+      "additionalProperties": false,
+      "description": "One typed edit (conditions B0 and B). Relation names are defined in docs/relations.md.",
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Metres for move/nudge, degrees for rotate.",
+          "title": "Amount"
+        },
+        "anchor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Anchor"
+        },
+        "obj": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Obj"
+        },
+        "op": {
+          "enum": [
+            "move",
+            "rotate",
+            "add",
+            "delete",
+            "swap",
+            "undo",
+            "nudge"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Relation"
+        }
+      },
+      "required": [
+        "op",
+        "obj",
+        "relation",
+        "anchor",
+        "amount"
+      ],
+      "title": "TypedAction",
+      "type": "object"
+    }
+  },
+  "title": "C5 schemas"
+}
