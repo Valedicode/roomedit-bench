@@ -28,3 +28,4 @@ web/out/
 # os / editor
 .DS_Store
 Thumbs.db
+web/next-env.d.ts
