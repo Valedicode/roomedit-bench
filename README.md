@@ -95,47 +95,13 @@ Run only the side you touched.
 
 ## How a run works
 
-`c5.run` writes `runs/<run-id>/manifest.json` (config + git SHA) and one JSONL file per cell
-(`model x condition x seed x dialogue`), one `TurnLog` per line. Running the same command again
-resumes: finished turns are read back from the logs and skipped, and a half-written last line is
-discarded. Changing the config under an existing `--run-id` is refused.
+`c5.run` writes `runs/<run-id>/manifest.json` (config and git SHA) and one JSONL file per
+model x condition x seed x dialogue. Re-running the same command resumes where it stopped, and
+changing the config under an existing `--run-id` is refused. LLM calls are cached in
+`runs/llm_cache.sqlite`, so re-runs cost nothing. The prompt, executor and checker are
+stand-ins (marked in `run.py`) until those modules land.
 
-Per turn, every condition gets one schema-repair retry. Only `A+C` and `B` get checker retries
-(at most 2). The runner currently uses stand-ins for the prompt, executor and checker; they are
-marked in `run.py` and are replaced as those modules land.
+## Docs
 
-LLM calls are cached in SQLite (`runs/llm_cache.sqlite`), keyed by a SHA-256 of the model,
-messages, schema, temperature and seed, so re-running costs nothing. A cache hit returns the
-originally recorded text, tokens and cost.
-
-## Conventions
-
-- Metres. Floor plane `(x, z)`. Yaw in degrees about `+y`, equal to three.js `rotation.y`.
-  An object's front is its local `+z`. Degrees become radians in exactly one place
-  (`geometry.yaw_rad`).
-- The room spans `x ∈ [0, width]`, `z ∈ [0, depth]` (corner origin; to be confirmed in
-  `docs/conventions.md`).
-- Thresholds come only from `docs/relations.md`. Geometry functions take tolerances as required
-  arguments rather than defaulting them.
-- Pydantic v2 for all schemas. LLM output is validated against the exported JSON Schema. The web
-  types in `web/src/types/` are generated from it and must stay in step (a test checks this).
-- All LLM calls go through `c5/llm.py`. Seeded RNG only. No LangGraph in the experiment path.
-
-## Rules of the experiment
-
-1. **Condition parity.** Same scene serialisation, history, preamble and retry budget. Only the
-   output schema and the feedback differ.
-2. Only `evaluate.py` may read `tasks/**/gold*`.
-3. `evaluate.py` must not import `checker.py`, `solver.py` or `executor.py`.
-4. Checker feedback uses physical validity and the model's own declared intent, never gold.
-5. One schema-repair retry in all four conditions; checker retries only in `A+C` and `B`.
-6. After tag `v-freeze`, do not edit `tasks/` or `docs/prereg.md`.
-
-## Git workflow
-
-- Branch from `develop`: `feature/<name>`, `fix/<name>` or `refactor/<name>`. One concern per
-  branch. Open pull requests into `develop`, never straight into `main`.
-- Small commits, one concern each, staged by explicit path. Message style:
-  `(type): lowercase imperative summary` with type `feat`, `fix`, `docs` or `refactor`,
-  for example `(fix): measure near between box edges, not centres`.
-- For stacked branches use "Create a merge commit", not squash.
+Conventions (units, yaw, room frame), relation definitions and thresholds, the pre-registration
+and the demo spec live in `docs/`: `conventions.md`, `relations.md`, `prereg.md`, `demo.md`.
