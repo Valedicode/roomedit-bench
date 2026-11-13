@@ -1,0 +1,101 @@
+"""Executor: apply one model output to the committed scene history.
+
+* ``PosePatch`` (Direct): applied as written. Direct is not blocked from moving objects it did not
+  name (docs/conventions.md); objects are only removed through ``deletes``. References to unknown
+  ids and adds that reuse an existing id are skipped and reported.
+* ``undo`` (typed): restores the scene as it was before the last turn that changed it.
+* Other typed ops: ``solver.solve``. An infeasible action leaves the scene unchanged and is
+  reported.
+
+Reports are ``intent`` feedback records, logged in every condition; as with all feedback, only
+A+C and B see them and retry. The resulting scene's version is always the current version + 1.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+
+from c5.scene import (
+    CatalogueEntry,
+    FeedbackRecord,
+    PosePatch,
+    Room,
+    Scene,
+    TypedAction,
+)
+from c5.solver import solve
+
+
+@dataclass(frozen=True)
+class Execution:
+    scene: Scene
+    notes: list[FeedbackRecord] = field(default_factory=list)
+
+
+def _note(ids: list[str | None], mode: str, hint: str) -> FeedbackRecord:
+    return FeedbackRecord(
+        status="unsatisfied", source="intent", matched_ids=[i for i in ids if i],
+        failure_mode=mode, repair_hint=hint,
+    )
+
+
+def _bump(current: Scene, objects=None) -> Scene:
+    update = {"version": current.version + 1}
+    if objects is not None:
+        update["objects"] = list(objects)
+    return current.model_copy(update=update)
+
+
+def apply_patch(current: Scene, patch: PosePatch) -> Execution:
+    objs = {o.id: o for o in current.objects}
+    order = [o.id for o in current.objects]
+    notes = []
+    for u in patch.updates:
+        if u.id not in objs:
+            notes.append(_note([u.id], "unknown_id", f"update: no object with id {u.id!r}"))
+            continue
+        changes = {k: v for k, v in (("x", u.x), ("z", u.z), ("yaw_deg", u.yaw_deg))
+                   if v is not None}
+        objs[u.id] = objs[u.id].model_copy(update=changes)
+    for b in patch.adds:
+        if b.id in objs:
+            notes.append(_note([b.id], "duplicate_id",
+                               f"add: an object with id {b.id!r} already exists"))
+            continue
+        objs[b.id] = b
+        order.append(b.id)
+    for d in patch.deletes:
+        if d not in objs:
+            notes.append(_note([d], "unknown_id", f"delete: no object with id {d!r}"))
+            continue
+        del objs[d]
+    return Execution(_bump(current, [objs[i] for i in order if i in objs]), notes)
+
+
+def undo(history: Sequence[Scene]) -> Execution:
+    """Restore the scene before the last turn that changed the objects."""
+    current = history[-1]
+    for k in range(len(history) - 1, 0, -1):
+        if history[k].objects != history[k - 1].objects:
+            return Execution(_bump(current, history[k - 1].objects))
+    return Execution(_bump(current), [_note([], "infeasible", "undo: nothing to undo")])
+
+
+def execute(
+    room: Room,
+    history: Sequence[Scene],
+    output: TypedAction | PosePatch,
+    catalogue: Mapping[str, CatalogueEntry],
+) -> Execution:
+    """Next scene for ``output``, given the committed scenes ``history`` (s_0 .. s_t)."""
+    current = history[-1]
+    if isinstance(output, PosePatch):
+        return apply_patch(current, output)
+    if output.op == "undo":
+        return undo(history)
+    sol = solve(room, current, output, catalogue)
+    if sol.scene is None:
+        return Execution(_bump(current), [_note([output.obj, output.anchor], "infeasible",
+                                                f"{output.op}: {sol.reason}")])
+    return Execution(_bump(current, sol.scene.objects))
