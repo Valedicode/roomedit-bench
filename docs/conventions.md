@@ -1,0 +1,37 @@
+# Conventions
+
+## Units and frame
+
+- Metres for lengths, degrees for yaw. Degrees become radians in exactly one place
+  (`geometry.yaw_rad`).
+- Floor plane is `(x, z)`; `y` is up. Same axes as three.js.
+- **Room frame:** corner origin. The room spans `x ∈ [0, width]`, `z ∈ [0, depth]`.
+- **Walls:** north is `z = 0`, south is `z = depth`, west is `x = 0`, east is `x = width`.
+  A top-down view with +x to the right and +z down the screen shows north at the top.
+- **Doors:** a door sits on one wall. `offset` is the position of its centre along that wall
+  (the x coordinate on north/south walls, the z coordinate on east/west walls) and `width` is the
+  opening width.
+
+## Boxes and yaw
+
+- A box's `width` is its extent along its local x axis and `depth` its extent along local z.
+- Yaw is degrees about `+y`, equal to three.js `rotation.y`.
+- **Front is local `+z`.** With front `+z` and `y` up, **local `+x` is the object's left**.
+- World directions for yaw `t`: front `(sin t, cos t)`, left `(cos t, −sin t)`.
+- Yaw values are compared modulo 360, as the smallest absolute angular difference.
+
+## Other decisions recorded here
+
+- `TypedAction.amount` is a nullable float: metres for `move` and `nudge`, degrees for `rotate`.
+- `undo` is single-step: it restores the scene as it was before the last turn that changed it.
+  Tasks avoid undo-of-undo and multi-step undo.
+- Direct (A, A+C) is not blocked from moving objects it did not name; the unintended-change rate
+  measures what that freedom costs. Deletion is still guarded: only `delete` and `swap` may remove
+  an object.
+- Monotonicity (breaking an earlier declared intent) is a warning only and never triggers a
+  retry by itself.
+- Runs use a non-zero temperature, and the pilot checks that different seeds give different
+  outputs.
+- `FeedbackRecord.source` is one of `collision`, `bounds`, `door_path`, `intent`, `monotonicity`.
+  `repair_hint` always has the form "measured vs threshold, plus direction", identical for both
+  format arms.
