@@ -156,13 +156,13 @@ def _name(anchor: Anchor) -> str:
     return f"the {anchor} wall" if isinstance(anchor, str) else anchor.id
 
 
-def _gap(a: Box, anchor: Anchor, room: Room) -> float:
+def gap(a: Box, anchor: Anchor, room: Room) -> float:
     if isinstance(anchor, str):
         return box_wall_distance(a, anchor, room)
     return geo.distance(a, anchor)
 
 
-def _has_front(anchor: Anchor) -> bool:
+def has_front(anchor: Anchor) -> bool:
     return not isinstance(anchor, str) and anchor.category not in FRONTLESS
 
 
@@ -200,7 +200,7 @@ def _sector(a: Box, b: Box, relation: str) -> tuple[bool, float]:
 
 def _directional(c: RelationClaim, a: Box, b: Anchor, text: str) -> FeedbackRecord:
     ids = [a.id, _name(b)]
-    if not _has_front(b):
+    if not has_front(b):
         return _record("unknown", "intent", ids, "anchor_has_no_front",
                        f"{text}: {_name(b)} has no front, so {c.relation} is undefined")
     holds, off = _sector(a, b, c.relation)
@@ -216,19 +216,19 @@ def _directional(c: RelationClaim, a: Box, b: Anchor, text: str) -> FeedbackReco
 
 
 def _near(a: Box, b: Anchor, room: Room, text: str) -> FeedbackRecord:
-    gap = _gap(a, b, room)
+    dist = gap(a, b, room)
     ids = [a.id, _name(b)]
-    if gap < NEAR_M:  # strict, so no EPS
+    if dist < NEAR_M:  # strict, so no EPS
         return _record("satisfied", "intent", ids)
     return _record("unsatisfied", "intent", ids, "too_far",
-                   f"{text}: edge distance {gap:.2f} m ≥ {NEAR_M:.2f} m; "
-                   f"move {a.id} more than {gap - NEAR_M:.2f} m toward {_name(b)}")
+                   f"{text}: edge distance {dist:.2f} m ≥ {NEAR_M:.2f} m; "
+                   f"move {a.id} more than {dist - NEAR_M:.2f} m toward {_name(b)}")
 
 
 def _beside(a: Box, b: Anchor, room: Room, text: str) -> FeedbackRecord:
     ids = [a.id, _name(b)]
     near = _near(a, b, room, text)
-    if not _has_front(b):  # beside reduces to near
+    if not has_front(b):  # beside reduces to near
         return near
     left, off_l = _sector(a, b, "left_of")
     right, off_r = _sector(a, b, "right_of")
@@ -240,10 +240,10 @@ def _beside(a: Box, b: Anchor, room: Room, text: str) -> FeedbackRecord:
             f"move {a.id} to {b.id}'s left or right side"
         )
     if near.status != "satisfied":
-        gap = _gap(a, b, room)
+        dist = gap(a, b, room)
         problems.append(
-            f"edge distance {gap:.2f} m ≥ {NEAR_M:.2f} m; "
-            f"move {a.id} more than {gap - NEAR_M:.2f} m toward {b.id}"
+            f"edge distance {dist:.2f} m ≥ {NEAR_M:.2f} m; "
+            f"move {a.id} more than {dist - NEAR_M:.2f} m toward {b.id}"
         )
     if not problems:
         return _record("satisfied", "intent", ids)
@@ -305,7 +305,7 @@ def _relative(
     if a0 is None or b0 is None:
         return _record("unknown", "intent", ids, "not_in_previous_scene",
                        f"{text}: needs both objects in the scene before this turn")
-    change = _gap(a, b, room) - _gap(a0, b0, room)
+    change = gap(a, b, room) - gap(a0, b0, room)
     if c.relation == "away_from":
         if change >= RELATIVE_DELTA_M - EPS:
             return _record("satisfied", "intent", ids)
