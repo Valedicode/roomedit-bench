@@ -312,3 +312,13 @@ def test_infeasible_action_is_fed_back_only_with_feedback(tmp_path, task, condit
     assert len(log.attempts) == n_attempts
     note = log.attempts[0].feedback[0]
     assert note.failure_mode == "infeasible" and log.scene_after.objects == task.scene.objects
+
+
+def test_cli_reports_only_this_invocations_calls(tmp_path, capsys):
+    args = ["--split", "dev", "--models", "flash", "--seeds", "1", "--tasks-dir", str(FIXTURES),
+            "--runs-dir", str(tmp_path), "--run-id", "again"]
+    run.main(args)
+    capsys.readouterr()
+    run.main(args)  # everything is already done
+    out = capsys.readouterr().out
+    assert "0 turns run" in out and "(0 fresh calls" in out

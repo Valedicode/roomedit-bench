@@ -360,16 +360,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"no tasks for split {args.split!r} in {args.tasks_dir}", file=sys.stderr)
         return 1
     models = [MODEL_ALIASES.get(m, m) for m in args.models]
+    start = client.totals()
     t0 = time.perf_counter()
     run_dir, executed = run_experiment(
         client, tasks, models=models, conditions=args.conditions,
         seeds=list(range(1, args.seeds + 1)), runs_dir=args.runs_dir, run_id=args.run_id,
         split=args.split, temperature=args.temperature,
     )
-    totals = client.totals()
+    end = client.totals()  # the ledger is cumulative, so report this invocation's share
     print(
         f"{run_dir}: {executed} turns run in {time.perf_counter() - t0:.1f}s "
-        f"({totals['calls']} fresh calls, ${totals['cost']:.4f}, "
+        f"({end['calls'] - start['calls']} fresh calls, ${end['cost'] - start['cost']:.4f}, "
         f"cache {client.hits} hit / {client.misses} miss)"
     )
     client.close()
