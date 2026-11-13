@@ -26,8 +26,17 @@
 - `undo` is single-step: it restores the scene as it was before the last turn that changed it.
   Tasks avoid undo-of-undo and multi-step undo.
 - Direct (A, A+C) is not blocked from moving objects it did not name; the unintended-change rate
-  measures what that freedom costs. Deletion is still guarded: only `delete` and `swap` may remove
-  an object.
+  measures what that freedom costs. Deletion is still guarded: only an explicit delete (the typed
+  `delete` op or a patch's `deletes`) may remove an object.
+- `swap(obj, anchor)` exchanges the two objects' centres; each keeps its own yaw. It removes
+  nothing.
+- A typed `add` names the new object's id (`obj`) and `category`; its width and depth come from
+  the task's size catalogue. A patch's `adds` carry a full box, so Direct also chooses the size.
+- Solver (typed arm): candidate poses lie on the 0.05 m grid and are ordered by displacement from
+  the current pose, then yaw change, then x, then z. The first candidate where the relation holds
+  and the result is physically valid is chosen. Yaw changes only when the relation needs it
+  (`facing`, `against_wall`). If no candidate qualifies, the action is infeasible: the turn is a
+  logged no-op and the reason is fed back (only conditions with feedback see it).
 - Monotonicity (breaking an earlier declared intent) is a warning only and never triggers a
   retry by itself.
 - Runs use a non-zero temperature, and the pilot checks that different seeds give different
