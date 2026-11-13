@@ -122,3 +122,15 @@ def test_invalid_values_rejected():
         TypedAction(op="explode", obj=None, relation=None, anchor=None, amount=None)
     with pytest.raises(ValidationError):
         Room(id="r", width=1, depth=1, doors=[], extra_field=1)
+
+
+def test_relation_and_source_vocabulary_is_closed():
+    with pytest.raises(ValidationError):
+        TypedAction(op="move", obj="a", relation="between", anchor="b", amount=None)
+    with pytest.raises(ValidationError):
+        RelationClaim(subject="a", relation="centered_on", anchor="b")
+    with pytest.raises(ValidationError):
+        FeedbackRecord(
+            status="unsatisfied", source="stub", matched_ids=[], failure_mode=None,
+            repair_hint=None,
+        )

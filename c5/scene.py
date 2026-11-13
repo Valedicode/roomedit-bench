@@ -27,6 +27,21 @@ Wall = Literal["north", "south", "east", "west"]
 Condition = Literal["A", "A+C", "B0", "B"]
 Op = Literal["move", "rotate", "add", "delete", "swap", "undo", "nudge"]
 Status = Literal["satisfied", "unsatisfied", "unknown"]
+# Closed vocabulary from docs/relations.md.
+Relation = Literal[
+    "near",
+    "beside",
+    "left_of",
+    "right_of",
+    "in_front_of",
+    "behind",
+    "facing",
+    "against_wall",
+    "away_from",
+    "toward",
+]
+# FeedbackRecord sources from docs/conventions.md.
+FeedbackSource = Literal["collision", "bounds", "door_path", "intent", "monotonicity"]
 AttemptKind = Literal["initial", "schema_repair", "checker_retry"]
 
 
@@ -72,7 +87,7 @@ class TypedAction(_Model):
 
     op: Op
     obj: str | None
-    relation: str | None
+    relation: Relation | None
     anchor: str | None
     amount: float | None = Field(description="Metres for move/nudge, degrees for rotate.")
 
@@ -81,7 +96,7 @@ class RelationClaim(_Model):
     """A relation the model says its edit establishes (declared intent)."""
 
     subject: str
-    relation: str
+    relation: Relation
     anchor: str | None
 
 
@@ -103,7 +118,7 @@ class PosePatch(_Model):
 
 class FeedbackRecord(_Model):
     status: Status
-    source: str
+    source: FeedbackSource
     matched_ids: list[str]
     failure_mode: str | None
     repair_hint: str | None

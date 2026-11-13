@@ -38,7 +38,7 @@ export interface Door {
 
 export interface FeedbackRecord {
   status: "satisfied" | "unsatisfied" | "unknown";
-  source: string;
+  source: "collision" | "bounds" | "door_path" | "intent" | "monotonicity";
   matched_ids: string[];
   failure_mode: string | null;
   repair_hint: string | null;
@@ -60,7 +60,7 @@ export interface PoseUpdate {
 
 export interface RelationClaim {
   subject: string;
-  relation: string;
+  relation: "near" | "beside" | "left_of" | "right_of" | "in_front_of" | "behind" | "facing" | "against_wall" | "away_from" | "toward";
   anchor: string | null;
 }
 
@@ -106,7 +106,7 @@ export interface TurnLog {
 export interface TypedAction {
   op: "move" | "rotate" | "add" | "delete" | "swap" | "undo" | "nudge";
   obj: string | null;
-  relation: string | null;
+  relation: "near" | "beside" | "left_of" | "right_of" | "in_front_of" | "behind" | "facing" | "against_wall" | "away_from" | "toward" | null;
   anchor: string | null;
   /** Metres for move/nudge, degrees for rotate. */
   amount: number | null;
