@@ -6,8 +6,7 @@ Layout of a run (``runs/<run_id>/``): ``manifest.json`` plus one JSONL file per 
 ``TurnLog`` per line. Re-running the same command resumes: finished turns are read back from the
 JSONL and skipped, a half-written last line is discarded.
 
-STAND-IN until the real module exists (identical across conditions):
-* ``build_messages``: placeholder preamble. The condition prompts' final wording is Kevin's.
+Prompts and retry messages come from ``c5.agents`` (wording still placeholder there).
 
 Each valid attempt is applied by ``c5.executor.execute`` (patches as written; typed actions via
 the solver; undo from the committed scene history).
@@ -39,8 +38,8 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from c5 import checker, executor
-from c5.llm import FakeModel, LLMClient, Messages, OpenRouterBackend, strict_schema
+from c5 import agents, checker, executor
+from c5.llm import FakeModel, LLMClient, OpenRouterBackend, strict_schema
 from c5.scene import (
     Attempt,
     AttemptKind,
@@ -85,26 +84,6 @@ def load_tasks(tasks_dir: Path, split: str | None = None) -> list[Task]:
     return [t for t in tasks if split is None or t.dialogue.split == split]
 
 
-# ------------------------------------------------------------------------- stand-ins
-
-
-def build_messages(room: Room, scene: Scene, history: list[str], text: str) -> Messages:
-    """Placeholder prompt, identical for all conditions (only the output schema differs)."""
-    system = (
-        "You edit a 3D room layout from the user's instructions. Metres, floor plane (x, z), "
-        "yaw in degrees about +y, an object's front is its local +z. Reply with JSON only."
-    )
-    user = "\n".join(
-        [
-            f"Room: {room.model_dump_json()}",
-            f"Scene: {scene.model_dump_json()}",
-            "Earlier instructions: " + json.dumps(history),
-            f"Instruction: {text}",
-        ]
-    )
-    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
-
-
 # ------------------------------------------------------------------------- one turn
 
 
@@ -130,7 +109,9 @@ def run_turn(
 ) -> TurnLog:
     schema_model = schema_model_for(condition)
     schema = strict_schema(schema_model)
-    messages = build_messages(task.room, scene, history, task.dialogue.turns[turn_idx].text)
+    messages = agents.build_messages(
+        condition, task.room, scene, task.catalogue, history, task.dialogue.turns[turn_idx].text
+    )
     attempts: list[Attempt] = []
     schema_repairs = checker_retries = 0
     catalogue = {e.category: e for e in task.catalogue}
@@ -166,10 +147,7 @@ def run_turn(
             kind = "schema_repair"
             messages = messages + [
                 {"role": "assistant", "content": res.text},
-                {
-                    "role": "user",
-                    "content": f"That reply did not match the schema: {error}\nReply again.",
-                },
+                agents.schema_repair_message(error or ""),
             ]
             continue
         retry = checker.needs_retry(feedback)
@@ -179,12 +157,7 @@ def run_turn(
             kind = "checker_retry"
             messages = messages + [
                 {"role": "assistant", "content": res.text},
-                {
-                    "role": "user",
-                    "content": "The checker found problems:\n"
-                    + json.dumps([f.model_dump(mode="json") for f in failed])
-                    + "\nReply again with a corrected edit.",
-                },
+                agents.checker_retry_message(failed),
             ]
             continue
         break
