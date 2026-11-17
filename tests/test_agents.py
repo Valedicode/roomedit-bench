@@ -97,6 +97,9 @@ def test_edit_log_reports_moves_adds_and_deletes(task):
     assert [(c["id"], c["change"]) for c in log[1]["changes"]] == [
         ("desk_1", "deleted"), ("lamp_9", "added")]
     assert log[1]["changes"][1]["x"] == 4.0 and log[1]["changes"][1]["category"] == "lamp"
+    desk = next(o for o in s0.objects if o.id == "desk_1")
+    assert log[1]["changes"][0] == {"id": "desk_1", "change": "deleted",
+                                    **desk.model_dump(exclude={"id"})}  # enough to re-add it
 
 
 def test_edit_log_notes_noop_turns_and_checks_lengths(task):
