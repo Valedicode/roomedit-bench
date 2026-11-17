@@ -31,6 +31,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from itertools import product
 from pathlib import Path
@@ -283,8 +284,13 @@ def run_experiment(
     client: LLMClient, tasks: list[Task], *, models: list[str], conditions: list[str],
     seeds: list[int], runs_dir: Path, run_id: str | None = None, split: str | None = None,
     temperature: float = 0.0, apply_fn: ApplyFn = executor.execute,
-    check_fn: CheckFn = checker.check,
+    check_fn: CheckFn = checker.check, workers: int = 1,
 ) -> tuple[Path, int]:
+    """Run every cell. ``workers`` > 1 runs that many cells at once (threads).
+
+    A cell's turns always run in order, and each cell writes only its own JSONL file, so the
+    logs do not depend on ``workers``; it is deliberately not part of the manifest config.
+    """
     config = {
         "split": split, "models": models, "conditions": conditions, "seeds": seeds,
         "dialogues": [t.dialogue.id for t in tasks], "temperature": temperature,
@@ -294,12 +300,24 @@ def run_experiment(
     run_dir = runs_dir / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     write_manifest(run_dir, config, run_id)
-    executed = 0
-    for model, condition, seed, task in product(models, conditions, seeds, tasks):
-        executed += run_cell(
+
+    def cell(model: str, condition: str, seed: int, task: Task) -> int:
+        return run_cell(
             client, run_dir, model=model, condition=condition, seed=seed, task=task,
             temperature=temperature, apply_fn=apply_fn, check_fn=check_fn,
         )
+
+    cells = list(product(models, conditions, seeds, tasks))
+    if workers <= 1:
+        return run_dir, sum(cell(*c) for c in cells)
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        futures = [pool.submit(cell, *c) for c in cells]
+        executed = sum(f.result() for f in futures)  # re-raises the first failure
+    except BaseException:
+        pool.shutdown(wait=True, cancel_futures=True)  # cells in flight finish their turn
+        raise
+    pool.shutdown()
     return run_dir, executed
 
 
@@ -318,6 +336,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--backend", choices=["fake", "openrouter"], default="fake")
     p.add_argument("--cache", type=Path, default=None)
     p.add_argument("--temperature", type=float, default=0.0)
+    p.add_argument("--workers", type=int, default=1,
+                   help="cells to run at once; does not change the logs")
     args = p.parse_args(argv)
 
     if args.backend == "openrouter":
@@ -339,7 +359,7 @@ def main(argv: list[str] | None = None) -> int:
     run_dir, executed = run_experiment(
         client, tasks, models=models, conditions=args.conditions,
         seeds=list(range(1, args.seeds + 1)), runs_dir=args.runs_dir, run_id=args.run_id,
-        split=args.split, temperature=args.temperature,
+        split=args.split, temperature=args.temperature, workers=args.workers,
     )
     end = client.totals()  # the ledger is cumulative, so report this invocation's share
     print(
