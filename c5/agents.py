@@ -15,8 +15,9 @@ Parity (hard rule 1). A prompt is built from:
 * History (``edit_log``): one entry per earlier turn with its instruction and the changes it
   made, derived from consecutive committed scenes. It never contains the model's own replies (whose
   format differs by arm) or checker feedback (which A and B0 must not see), so it is identical
-  whichever arm produced the edits. Poses are copied unrounded, so a Direct model can restore
-  an earlier pose exactly (the counterpart of the typed ``undo``).
+  whichever arm produced the edits. Poses are copied unrounded, and added and deleted objects
+  carry their full box, so a Direct model can restore any earlier state exactly (the
+  counterpart of the typed ``undo``).
 * Retry messages (``schema_repair_message``, ``checker_retry_message``): identical wording in
   every condition; which conditions get checker retries is decided by the runner.
 
@@ -79,7 +80,8 @@ def scene_changes(before: Scene, after: Scene) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for o in before.objects:
         if o.id not in new:
-            out.append({"id": o.id, "change": "deleted"})
+            # the full box, so a Direct model can add it back exactly (typed undo can too)
+            out.append({"id": o.id, "change": "deleted", **o.model_dump(exclude={"id"})})
         elif _pose(new[o.id]) != _pose(o):
             out.append({"id": o.id, "change": "moved", "before": _pose(o),
                         "after": _pose(new[o.id])})
