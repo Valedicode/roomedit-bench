@@ -10,8 +10,13 @@ Parity (hard rule 1). A prompt is built from:
 * ``FORMAT[arm]``: one block per format arm ("direct" for A and A+C, "typed" for B0 and B).
   Empty by default, so all four initial prompts are identical and the format reaches the model
   only through the strict JSON Schema. Filling it is the one allowed difference between arms.
-* ``context(...)``: room, scene, catalogue, earlier instructions and the current instruction,
-  serialised identically for every condition.
+* ``context(...)``: room, scene, catalogue, the history and the current instruction, serialised
+  identically for every condition.
+* History (``edit_log``): one entry per earlier turn with its instruction and the changes it
+  made, derived from consecutive committed scenes. It never contains the model's own replies (whose
+  format differs by arm) or checker feedback (which A and B0 must not see), so it is identical
+  whichever arm produced the edits. Poses are copied unrounded, so a Direct model can restore
+  an earlier pose exactly (the counterpart of the typed ``undo``).
 * Retry messages (``schema_repair_message``, ``checker_retry_message``): identical wording in
   every condition; which conditions get checker retries is decided by the runner.
 
@@ -26,9 +31,10 @@ import difflib
 import json
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from c5.llm import Messages
-from c5.scene import CatalogueEntry, FeedbackRecord, Room, Scene
+from c5.scene import Box, CatalogueEntry, FeedbackRecord, Room, Scene
 
 CONDITIONS = ("A", "A+C", "B0", "B")
 ARM = {"A": "direct", "A+C": "direct", "B0": "typed", "B": "typed"}
@@ -62,20 +68,52 @@ def system_prompt(condition: str) -> str:
     return "\n\n".join(b for b in (PREAMBLE, FORMAT[arm(condition)]) if b)
 
 
+def _pose(b: Box) -> dict[str, float]:
+    return {"x": b.x, "z": b.z, "yaw_deg": b.yaw_deg}
+
+
+def scene_changes(before: Scene, after: Scene) -> list[dict[str, Any]]:
+    """Objects moved, added or deleted between two scenes, in a fixed order."""
+    old = {o.id: o for o in before.objects}
+    new = {o.id: o for o in after.objects}
+    out: list[dict[str, Any]] = []
+    for o in before.objects:
+        if o.id not in new:
+            out.append({"id": o.id, "change": "deleted"})
+        elif _pose(new[o.id]) != _pose(o):
+            out.append({"id": o.id, "change": "moved", "before": _pose(o),
+                        "after": _pose(new[o.id])})
+    for o in after.objects:
+        if o.id not in old:
+            out.append({"id": o.id, "change": "added", **o.model_dump(exclude={"id"})})
+    return out
+
+
+def edit_log(instructions: Sequence[str], scenes: Sequence[Scene]) -> list[dict[str, Any]]:
+    """One entry per earlier turn. ``scenes`` are the committed s_0..s_t (one more than turns)."""
+    if len(scenes) != len(instructions) + 1:
+        raise ValueError(f"{len(instructions)} earlier turns need {len(instructions) + 1} "
+                         f"scenes, got {len(scenes)}")
+    return [
+        {"turn": i + 1, "instruction": text, "changes": scene_changes(scenes[i], scenes[i + 1])}
+        for i, text in enumerate(instructions)
+    ]
+
+
 def context(
     room: Room,
-    scene: Scene,
+    scenes: Sequence[Scene],
     catalogue: Sequence[CatalogueEntry],
-    history: Sequence[str],
+    instructions: Sequence[str],
     text: str,
 ) -> str:
-    """The user message: identical for all four conditions."""
+    """The user message: identical for all four conditions. ``scenes[-1]`` is the current one."""
     return "\n".join(
         [
             f"Room: {room.model_dump_json()}",
-            f"Scene: {scene.model_dump_json()}",
+            f"Scene: {scenes[-1].model_dump_json()}",
             "Catalogue: " + json.dumps([e.model_dump(mode="json") for e in catalogue]),
-            "Earlier instructions: " + json.dumps(list(history)),
+            "History: " + json.dumps(edit_log(instructions, scenes)),
             f"Instruction: {text}",
         ]
     )
@@ -84,14 +122,15 @@ def context(
 def build_messages(
     condition: str,
     room: Room,
-    scene: Scene,
+    scenes: Sequence[Scene],
     catalogue: Sequence[CatalogueEntry],
-    history: Sequence[str],
+    instructions: Sequence[str],
     text: str,
 ) -> Messages:
+    """Prompt for one turn. ``scenes``: committed s_0..s_t; ``instructions``: turns 1..t."""
     return [
         {"role": "system", "content": system_prompt(condition)},
-        {"role": "user", "content": context(room, scene, catalogue, history, text)},
+        {"role": "user", "content": context(room, scenes, catalogue, instructions, text)},
     ]
 
 
@@ -109,12 +148,12 @@ def checker_retry_message(failed: Sequence[FeedbackRecord]) -> dict[str, str]:
 
 def render_turn(
     room: Room,
-    scene: Scene,
+    scenes: Sequence[Scene],
     catalogue: Sequence[CatalogueEntry],
-    history: Sequence[str],
+    instructions: Sequence[str],
     text: str,
 ) -> dict[str, Messages]:
-    return {c: build_messages(c, room, scene, catalogue, history, text) for c in CONDITIONS}
+    return {c: build_messages(c, room, scenes, catalogue, instructions, text) for c in CONDITIONS}
 
 
 def parity_report(rendered: dict[str, Messages], schemas: dict[str, str]) -> str:
@@ -150,15 +189,15 @@ def main(argv: list[str] | None = None) -> int:
     par.add_argument("task", type=Path, nargs="?",
                      default=Path("tests/fixtures/sample.task.json"))
     par.add_argument("--turn", type=int, default=0,
-                     help="turn index; earlier turns' instructions become the history and the "
-                          "task's starting scene is used")
+                     help="turn index; earlier turns' instructions become the history, with the "
+                          "task's starting scene unchanged (so the history lists no changes)")
     par.add_argument("--show", action="store_true", help="also print condition A's prompt")
     args = p.parse_args(argv)
 
     task = Task.model_validate_json(args.task.read_text("utf-8"))
     turns = task.dialogue.turns
     history = [t.text for t in turns[: args.turn]]
-    rendered = render_turn(task.room, task.scene, task.catalogue, history,
+    rendered = render_turn(task.room, [task.scene] * (args.turn + 1), task.catalogue, history,
                            turns[args.turn].text)
     schemas = {c: schema_model_for(c).__name__ for c in CONDITIONS}
     if args.show:

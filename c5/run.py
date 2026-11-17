@@ -110,7 +110,8 @@ def run_turn(
     schema_model = schema_model_for(condition)
     schema = strict_schema(schema_model)
     messages = agents.build_messages(
-        condition, task.room, scene, task.catalogue, history, task.dialogue.turns[turn_idx].text
+        condition, task.room, [*past_scenes, scene], task.catalogue, history,
+        task.dialogue.turns[turn_idx].text,
     )
     attempts: list[Attempt] = []
     schema_repairs = checker_retries = 0
