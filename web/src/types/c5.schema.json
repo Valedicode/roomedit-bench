@@ -30,7 +30,7 @@
         "parsed": {
           "anyOf": [
             {
-              "$ref": "#/$defs/TypedAction"
+              "$ref": "#/$defs/TypedReply"
             },
             {
               "$ref": "#/$defs/PosePatch"
@@ -554,7 +554,7 @@
     },
     "TypedAction": {
       "additionalProperties": false,
-      "description": "One typed edit (conditions B0 and B). Relation names are defined in docs/relations.md.",
+      "description": "One typed edit, an element of a TypedReply. Relation names are in docs/relations.md.",
       "properties": {
         "amount": {
           "anyOf": [
@@ -648,6 +648,25 @@
         "amount"
       ],
       "title": "TypedAction",
+      "type": "object"
+    },
+    "TypedReply": {
+      "additionalProperties": false,
+      "description": "A typed reply (conditions B0 and B): 1 to MAX_TYPED_ACTIONS actions, applied in order.\n\nThe count is checked here rather than in the JSON Schema (providers handle minItems and\nmaxItems unevenly), so a wrong count is a schema error and gets the schema-repair retry.",
+      "properties": {
+        "actions": {
+          "description": "1 to 4 actions, applied in order.",
+          "items": {
+            "$ref": "#/$defs/TypedAction"
+          },
+          "title": "Actions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "actions"
+      ],
+      "title": "TypedReply",
       "type": "object"
     }
   },

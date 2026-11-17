@@ -3,7 +3,7 @@
 export interface Attempt {
   kind: "initial" | "schema_repair" | "checker_retry";
   raw: string;
-  parsed: TypedAction | PosePatch | null;
+  parsed: TypedReply | PosePatch | null;
   schema_valid: boolean;
   feedback: FeedbackRecord[];
   tokens: TokenUsage;
@@ -112,4 +112,9 @@ export interface TypedAction {
   anchor: string | null;
   /** Metres for move/nudge, degrees for rotate. */
   amount: number | null;
+}
+
+export interface TypedReply {
+  /** 1 to 4 actions, applied in order. */
+  actions: TypedAction[];
 }

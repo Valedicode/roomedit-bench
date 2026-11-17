@@ -58,7 +58,7 @@ def test_context_serialises_everything_the_model_needs(task):
 def test_parity_report_shows_only_the_schema_by_default(task):
     report = agents.parity_report(render(task), SCHEMAS)
     assert report.count("identical prompt") == 3
-    assert report.count("output schema: PosePatch -> TypedAction") == 2
+    assert report.count("output schema: PosePatch -> TypedReply") == 2
 
 
 def test_parity_report_lists_a_format_difference(task, monkeypatch):

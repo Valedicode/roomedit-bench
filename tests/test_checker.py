@@ -5,7 +5,17 @@ from hypothesis import assume, given
 from hypothesis import strategies as st
 
 from c5 import checker as ck
-from c5.scene import Box, Door, PosePatch, PoseUpdate, RelationClaim, Room, Scene, TypedAction
+from c5.scene import (
+    Box,
+    Door,
+    PosePatch,
+    PoseUpdate,
+    RelationClaim,
+    Room,
+    Scene,
+    TypedAction,
+    TypedReply,
+)
 
 ROOM = Room(id="r", width=5, depth=4, doors=[])
 DOOR_ROOM = Room(id="d", width=5, depth=4, doors=[Door(id="door_1", wall="north", offset=2.5,
@@ -339,3 +349,23 @@ def test_clean_scene_reports_satisfied_checks_in_order():
     records = ck.check(DOOR_ROOM, s, s, typed)
     assert [r.source for r in records] == ["collision", "bounds", "door_path", "intent"]
     assert all(ok(r) for r in records) and not ck.needs_retry(records)
+
+
+def test_reply_claims_and_targets_cover_every_action():
+    r = TypedReply(actions=[
+        TypedAction(op="move", obj="chair", category=None, relation="near", anchor="desk",
+                    amount=None),
+        TypedAction(op="swap", obj="lamp", category=None, relation=None, anchor="plant",
+                    amount=None),
+        TypedAction(op="rotate", obj="chair", category=None, relation="facing", anchor="north",
+                    amount=None),
+    ])
+    assert ck.claims_of(r) == [
+        RelationClaim(subject="chair", relation="near", anchor="desk"),
+        RelationClaim(subject="chair", relation="facing", anchor="north"),
+    ]
+    assert ck.targets_of(r) == {"chair", "lamp", "plant"}
+    assert not ck.is_undo(r)
+    undo = TypedAction(op="undo", obj=None, category=None, relation=None, anchor=None,
+                       amount=None)
+    assert ck.is_undo(TypedReply(actions=[undo]))

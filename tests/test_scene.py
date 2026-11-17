@@ -18,6 +18,7 @@ from c5.scene import (
     Turn,
     TurnLog,
     TypedAction,
+    TypedReply,
 )
 
 finite = st.floats(min_value=-100, max_value=100, allow_nan=False, allow_infinity=False)
@@ -85,7 +86,8 @@ def test_feedback_and_turnlog_roundtrip():
     action = TypedAction(op="rotate", obj="bed_1", category=None, relation=None, anchor=None,
                          amount=90)
     attempt = Attempt(
-        kind="initial", raw="{}", parsed=action, schema_valid=True, feedback=[fb],
+        kind="initial", raw="{}", parsed=TypedReply(actions=[action]), schema_valid=True,
+        feedback=[fb],
         tokens=TokenUsage(prompt=10, completion=5), cost=0.001, latency=0.2,
     )
     log = TurnLog(
@@ -95,7 +97,8 @@ def test_feedback_and_turnlog_roundtrip():
     )
     roundtrip(log)
     again = TurnLog.model_validate_json(log.model_dump_json())
-    assert isinstance(again.attempts[0].parsed, TypedAction)
+    assert isinstance(again.attempts[0].parsed, TypedReply)
+    assert again.attempts[0].parsed.actions == [action]
 
 
 def test_attempt_parses_pose_patch_not_typed_action():
@@ -137,3 +140,36 @@ def test_relation_and_source_vocabulary_is_closed():
             status="unsatisfied", source="stub", matched_ids=[], failure_mode=None,
             repair_hint=None,
         )
+
+
+def act(op="undo", **kw):
+    fields = {"obj": None, "category": None, "relation": None, "anchor": None, "amount": None}
+    return TypedAction(op=op, **(fields | kw))
+
+
+@pytest.mark.parametrize("n", [1, 4])
+def test_typed_reply_takes_one_to_four_actions(n):
+    roundtrip(TypedReply(actions=[act()] * n))
+
+
+@pytest.mark.parametrize("n", [0, 5])
+def test_typed_reply_rejects_other_counts(n):
+    with pytest.raises(ValidationError, match="give 1 to 4 actions"):
+        TypedReply(actions=[act()] * n)
+
+
+def test_typed_reply_count_is_not_in_the_json_schema():
+    schema = TypedReply.model_json_schema()
+    assert "minItems" not in schema["properties"]["actions"]
+    assert "maxItems" not in schema["properties"]["actions"]
+
+
+def test_attempt_parses_patches_and_replies_apart():
+    patch = '{"updates":[],"adds":[],"deletes":[],"intent":[]}'
+    reply = ('{"actions":[{"op":"undo","obj":null,"category":null,"relation":null,'
+             '"anchor":null,"amount":null}]}')
+    for raw, cls in ((patch, PosePatch), (reply, TypedReply)):
+        a = Attempt.model_validate_json(
+            f'{{"kind":"initial","raw":"","parsed":{raw},"schema_valid":true,"feedback":[],'
+            f'"tokens":{{"prompt":0,"completion":0}},"cost":0,"latency":0}}')
+        assert isinstance(a.parsed, cls)

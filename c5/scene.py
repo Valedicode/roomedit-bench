@@ -7,7 +7,7 @@ radians in exactly one place (the geometry code, not here).
 ASSUMPTION to confirm: the room occupies x in [0, width], z in [0, depth] (origin at a corner).
 Box ``width`` is the extent along local x, ``depth`` the extent along local z.
 
-LLM-facing models (TypedAction, PosePatch and everything they contain) declare every field
+LLM-facing models (TypedReply, PosePatch and everything they contain) declare every field
 without a default (optional values are ``X | None``) so the exported JSON Schema can be used
 with ``strict: true`` structured outputs.
 """
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class _Model(BaseModel):
@@ -83,7 +83,7 @@ class Scene(_Model):
 
 
 class TypedAction(_Model):
-    """One typed edit (conditions B0 and B). Relation names are defined in docs/relations.md."""
+    """One typed edit, an element of a TypedReply. Relation names are in docs/relations.md."""
 
     op: Op
     obj: str | None
@@ -91,6 +91,28 @@ class TypedAction(_Model):
     relation: Relation | None
     anchor: str | None
     amount: float | None = Field(description="Metres for move/nudge, degrees for rotate.")
+
+
+MAX_TYPED_ACTIONS = 4
+
+
+class TypedReply(_Model):
+    """A typed reply (conditions B0 and B): 1 to MAX_TYPED_ACTIONS actions, applied in order.
+
+    The count is checked here rather than in the JSON Schema (providers handle minItems and
+    maxItems unevenly), so a wrong count is a schema error and gets the schema-repair retry.
+    """
+
+    actions: list[TypedAction] = Field(
+        description=f"1 to {MAX_TYPED_ACTIONS} actions, applied in order."
+    )
+
+    @field_validator("actions")
+    @classmethod
+    def _count(cls, v: list[TypedAction]) -> list[TypedAction]:
+        if not 1 <= len(v) <= MAX_TYPED_ACTIONS:
+            raise ValueError(f"give 1 to {MAX_TYPED_ACTIONS} actions, got {len(v)}")
+        return v
 
 
 class CatalogueEntry(_Model):
@@ -141,7 +163,7 @@ class TokenUsage(_Model):
 class Attempt(_Model):
     kind: AttemptKind
     raw: str
-    parsed: TypedAction | PosePatch | None
+    parsed: TypedReply | PosePatch | None
     schema_valid: bool
     feedback: list[FeedbackRecord]
     tokens: TokenUsage
@@ -182,6 +204,7 @@ EXPORTED_MODELS: list[type[BaseModel]] = [
     Room,
     Scene,
     TypedAction,
+    TypedReply,
     PosePatch,
     FeedbackRecord,
     TurnLog,
