@@ -81,7 +81,7 @@ def test_prompts_identical_across_conditions(tmp_path, task):
 
     run_all(tmp_path, task, client=Spy(FakeModel(), tmp_path / "spy.sqlite"))
     # initial requests only (retries append assistant/user messages)
-    first_turn = [m for m in seen if len(m) == 2 and "Earlier instructions: []" in m[1]["content"]]
+    first_turn = [m for m in seen if len(m) == 2 and "History: []" in m[1]["content"]]
     assert len(first_turn) == 4
     assert all(m == first_turn[0] for m in first_turn)
 
