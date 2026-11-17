@@ -1,15 +1,15 @@
 """Condition prompts: the only place prompt wording lives.
 
-WORDING IS PLACEHOLDER. The final text of every block below is Kevin's to write (CLAUDE.md,
-individual-contribution boundary). ``DRAFT_BLOCKS`` lists the blocks still holding placeholder
-text; remove a name once its block is final.
+Wording: drafted by Claude, reviewed and accepted by Kevin on 2026-11-17 (logged in
+docs/ai-log.md). Further changes are Kevin's (CLAUDE.md, individual-contribution boundary).
+``DRAFT_BLOCKS`` lists any block that holds placeholder text again; it is empty now.
 
 Parity (hard rule 1). A prompt is built from:
 
 * ``PREAMBLE``: shared by all four conditions.
-* ``FORMAT[arm]``: one block per format arm ("direct" for A and A+C, "typed" for B0 and B).
-  Empty by default, so all four initial prompts are identical and the format reaches the model
-  only through the strict JSON Schema. Filling it is the one allowed difference between arms.
+* ``FORMAT[arm]``: one block per format arm ("direct" for A and A+C, "typed" for B0 and B),
+  describing that arm's reply. It is the only difference between the arms' prompts; A and A+C
+  (and B0 and B) get identical prompts, and the checker is mentioned only in retry messages.
 * ``context(...)``: room, scene, catalogue, the history and the current instruction, serialised
   identically for every condition.
 * History (``edit_log``): one entry per earlier turn with its instruction and the changes it
@@ -40,23 +40,122 @@ from c5.scene import Box, CatalogueEntry, FeedbackRecord, Room, Scene
 CONDITIONS = ("A", "A+C", "B0", "B")
 ARM = {"A": "direct", "A+C": "direct", "B0": "typed", "B": "typed"}
 
-# ------------------------------------------------------------------ wording (PLACEHOLDER, Kevin)
+# ------------------------------------------------------------------ wording
 
-PREAMBLE = (
-    "You edit a 3D room layout from the user's instructions. Metres, floor plane (x, z), "
-    "yaw in degrees about +y, an object's front is its local +z. Reply with JSON only."
-)
+PREAMBLE = """\
+You edit the furniture layout of a single room, one instruction at a time. Each reply is one edit \
+to the current scene.
+
+Coordinates
+- All lengths are in metres. The floor is the (x, z) plane, seen from above.
+- The origin (0, 0) is the north-west corner. x grows towards the east, z grows towards the south.
+- North wall: z = 0. South wall: z = depth. West wall: x = 0. East wall: x = width.
+- A door sits on one wall. Its offset is the position of its centre along that wall; its width \
+is the opening.
+
+Objects
+- Every object is a rectangle with an id, a category, a centre (x, z), a yaw in degrees, a width \
+(side to side) and a depth (front to back).
+- Yaw is the direction the object's front faces: 0 = south, 90 = east, 180 = north, 270 = west. \
+A larger yaw turns the object from south towards east, which is counter-clockwise seen from above.
+- Left and right are the object's own: a chair facing south has its left side towards the east.
+
+Relations (closed set; a is the object being placed, b is the anchor)
+- Directions are always taken in b's own frame: b's front, back, left and right, never the \
+viewer's.
+- near: the gap between the edges of a and b is less than 0.50 m.
+- left_of, right_of, in_front_of, behind: a's centre lies within 45° of b's left, right, front \
+or back direction. Exactly 45° counts as left_of or right_of.
+- beside: left_of or right_of, and near.
+- facing: a's front points within 15° of b's centre. For a wall, aim at the middle of that wall.
+- against_wall: a's back edge is within 0.05 m of a wall and a faces straight into the room \
+(within 5°). The anchor is a wall name, or null for whichever wall is closest.
+- away_from, toward: the gap between a and b (an object or a wall) grows, or shrinks, by at \
+least 0.10 m compared with the scene before this turn.
+- Lamps and round tables have no front. Do not use left_of, right_of, in_front_of or behind with \
+them as the anchor; beside them means near them.
+- The anchor b is an object id or one of the wall names north, south, east, west.
+
+Rules for every edit
+- No two objects may overlap by more than 0.02 m.
+- Every object stays inside the room, with at most 0.01 m outside.
+- Every door keeps a walking path at least 0.80 m wide into the main floor area.
+- Change only what the instruction asks for and leave every other object where it is. Never \
+remove an object unless the instruction asks for it.
+- Words like "it", "that one" or "the chair you just moved" refer to earlier turns; use the \
+earlier turns listed below to resolve them.
+
+Reply with JSON only, in the required format."""
 
 FORMAT = {
-    "direct": "",
-    "typed": "",
+    "direct": """\
+Your reply is a pose patch. You compute the exact coordinates yourself.
+- updates: one entry per existing object you change, with its id and the new x, z and yaw_deg. \
+Use null for a field that stays the same. List only objects you change.
+- adds: one full object per new object: id, category, x, z, yaw_deg, width, depth. Give a new \
+object an id of the form <category>_<number> that is not used yet, for example lamp_2. If its \
+category is in the size catalogue, use that width and depth.
+- deletes: the ids of objects to remove.
+- intent: every relation your edit is meant to make true, as {subject, relation, anchor}, using \
+the relation names above. The subject is the object you moved or added. Intent is not executed; \
+it is checked against your coordinates. Leave intent empty only when the instruction asks for no \
+spatial relation, for example a pure delete.
+- To undo the previous change, use the earlier turns below: set the objects it moved back to \
+their "before" poses, delete the objects it added, and add back the objects it deleted.""",
+    "typed": """\
+Your reply is a list of 1 to 4 typed actions, applied in order. The system computes the exact \
+coordinates: for each action it moves the object as little as possible to a position where the \
+relation holds, no rule is broken, and the relations from your earlier actions in this reply \
+still hold. If any action cannot be carried out, nothing is changed.
+- op: one of move, rotate, nudge, add, delete, swap, undo.
+- obj: the id of the object the action is about. For add, a new id of the form \
+<category>_<number> that is not used yet, for example lamp_2.
+- category: for add only, a category from the size catalogue. Otherwise null.
+- relation and anchor: the relation the action should make true, and its anchor (an object id \
+or a wall name).
+- amount: metres for nudge, degrees for rotate without a relation. Otherwise null.
+Fields an action does not use must be null. undo must be the only action in its reply.
+When one object should both turn and move, list the turn first: a turn happens in place, so a \
+turn listed after a move may no longer fit.
+
+How each operation is used
+- move: place obj so that the relation to anchor holds. For against_wall, the anchor may be a \
+wall name or null.
+- rotate: turn obj in place, either to face anchor (relation facing) or by amount degrees \
+(relation null; positive turns from south towards east).
+- nudge: move obj a short way away_from or toward anchor; amount is the distance in metres (at \
+least 0.10 is applied).
+- add: place a new object of the given category; give a relation and anchor to say where, or \
+null to place it near the middle of the room.
+- delete: remove obj.
+- swap: exchange the positions of obj and anchor (two objects); each keeps its own yaw.
+- undo: revert the last turn that changed the scene. All other fields are null.""",
 }
 
-SCHEMA_REPAIR = "That reply did not match the schema: {error}\nReply again."
+SCHEMA_REPAIR = """\
+Your previous reply did not match the required JSON format:
+{error}
+Reply again with only JSON that matches the format exactly."""
 
-CHECKER_RETRY = "The checker found problems:\n{records}\nReply again with a corrected edit."
+CHECKER_RETRY = """\
+Your edit was applied and checked, and these checks failed:
+{records}
+Each record names the objects involved and gives a repair hint with the measured value and the \
+limit. Records with source "monotonicity" mean a relation from an earlier turn no longer holds; \
+fix it if the current instruction allows.
+Reply again with a corrected edit for the same instruction. Your new reply replaces the previous \
+one and is applied to the scene as it was before it, so give the complete edit, not only the fix."""
 
-DRAFT_BLOCKS = frozenset({"PREAMBLE", "FORMAT", "SCHEMA_REPAIR", "CHECKER_RETRY", "context"})
+# Labels of the user message (``context``).
+LABELS = {
+    "room": "Room",
+    "scene": "Current scene (after all earlier turns)",
+    "catalogue": "Size catalogue (width and depth for new objects, by category)",
+    "history": "Earlier turns (each instruction and what it changed)",
+    "instruction": "Instruction",
+}
+
+DRAFT_BLOCKS: frozenset[str] = frozenset()
 
 # ------------------------------------------------------------------ builders
 
@@ -112,11 +211,12 @@ def context(
     """The user message: identical for all four conditions. ``scenes[-1]`` is the current one."""
     return "\n".join(
         [
-            f"Room: {room.model_dump_json()}",
-            f"Scene: {scenes[-1].model_dump_json()}",
-            "Catalogue: " + json.dumps([e.model_dump(mode="json") for e in catalogue]),
-            "History: " + json.dumps(edit_log(instructions, scenes)),
-            f"Instruction: {text}",
+            f"{LABELS['room']}: {room.model_dump_json()}",
+            f"{LABELS['scene']}: {scenes[-1].model_dump_json()}",
+            f"{LABELS['catalogue']}: "
+            + json.dumps([e.model_dump(mode="json") for e in catalogue]),
+            f"{LABELS['history']}: " + json.dumps(edit_log(instructions, scenes)),
+            f"{LABELS['instruction']}: {text}",
         ]
     )
 

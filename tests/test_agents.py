@@ -30,9 +30,26 @@ def render(task, turn=1, scenes=None):
 SCHEMAS = {c: run.schema_model_for(c).__name__ for c in agents.CONDITIONS}
 
 
-def test_default_prompts_identical_in_all_conditions(task):
-    rendered = render(task)
-    assert all(rendered[c] == rendered["A"] for c in agents.CONDITIONS)
+def test_feedback_conditions_share_their_arms_prompt(task):
+    r = render(task)
+    assert r["A"] == r["A+C"] and r["B0"] == r["B"]  # the checker is never in the first prompt
+    assert r["A"][1] == r["B"][1]  # user message identical across arms
+
+
+def test_the_arms_differ_only_in_their_format_block(task):
+    r = render(task)
+    a_sys, b_sys = r["A"][0]["content"], r["B"][0]["content"]
+    assert agents.FORMAT["direct"] in a_sys and agents.FORMAT["typed"] in b_sys
+    assert a_sys.replace(agents.FORMAT["direct"], "") == b_sys.replace(agents.FORMAT["typed"], "")
+
+
+def test_wording_is_final_and_well_formed():
+    assert agents.DRAFT_BLOCKS == frozenset()
+    assert "{error}" in agents.SCHEMA_REPAIR and "{records}" in agents.CHECKER_RETRY
+    assert "checker" not in (agents.PREAMBLE + "".join(agents.FORMAT.values())).lower()
+    for text in (agents.PREAMBLE, *agents.FORMAT.values(), agents.SCHEMA_REPAIR,
+                 agents.CHECKER_RETRY):
+        assert "\\" not in text and "  " not in text  # line continuations joined cleanly
 
 
 def test_filled_format_blocks_are_the_only_arm_difference(task, monkeypatch):
@@ -49,16 +66,27 @@ def test_context_serialises_everything_the_model_needs(task):
     user = render(task, turn=2)["A"][1]["content"]
     turns = task.dialogue.turns
     assert task.scene.model_dump_json() in user and task.room.model_dump_json() in user
-    assert "History: " + json.dumps(agents.edit_log([turns[0].text, turns[1].text],
-                                                    [task.scene] * 3)) in user
+    assert f"{agents.LABELS['history']}: " + json.dumps(
+        agents.edit_log([turns[0].text, turns[1].text], [task.scene] * 3)) in user
     assert user.endswith(f"Instruction: {turns[2].text}")
     assert '"category": "lamp"' in user  # catalogue is shown to both arms
 
 
-def test_parity_report_shows_only_the_schema_by_default(task):
+def test_parity_report_shows_only_the_schema_when_format_blocks_are_empty(task, monkeypatch):
+    monkeypatch.setitem(agents.FORMAT, "direct", "")
+    monkeypatch.setitem(agents.FORMAT, "typed", "")
     report = agents.parity_report(render(task), SCHEMAS)
     assert report.count("identical prompt") == 3
     assert report.count("output schema: PosePatch -> TypedReply") == 2
+
+
+def test_parity_report_differences_come_only_from_the_format_blocks(task):
+    report = agents.parity_report(render(task), SCHEMAS)
+    assert "A+C vs A: identical prompt" in report
+    changed = [ln.strip()[1:] for ln in report.splitlines()
+               if ln.strip()[:1] in "+-" and not ln.strip().startswith(("+++", "---"))]
+    blocks = agents.FORMAT["direct"] + "\n" + agents.FORMAT["typed"]
+    assert changed and all(line in blocks for line in changed)
 
 
 def test_parity_report_lists_a_format_difference(task, monkeypatch):
@@ -79,7 +107,8 @@ def test_retry_messages():
 def test_parity_cli(capsys):
     assert agents.main(["parity", str(FIXTURES / "sample.task.json"), "--turn", "1"]) == 0
     out = capsys.readouterr().out
-    assert "B vs A: identical prompt" in out and "placeholder wording" in out
+    assert "A+C vs A: identical prompt" in out and "B vs A: prompt differs" in out
+    assert "placeholder wording" not in out
 
 
 def test_edit_log_reports_moves_adds_and_deletes(task):
