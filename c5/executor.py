@@ -2,7 +2,7 @@
 
 * ``PosePatch`` (Direct): applied as written. Direct is not blocked from moving objects it did not
   name (docs/conventions.md); objects are only removed through ``deletes``. References to unknown
-  ids and adds that reuse an existing id are skipped and reported.
+  ids, adds with an empty id and adds that reuse an existing id are skipped and reported.
 * ``undo`` (typed): restores the scene as it was before the last turn that changed it.
 * Other typed ops: ``solver.solve``. An infeasible action leaves the scene unchanged and is
   reported.
@@ -59,6 +59,9 @@ def apply_patch(current: Scene, patch: PosePatch) -> Execution:
                    if v is not None}
         objs[u.id] = objs[u.id].model_copy(update=changes)
     for b in patch.adds:
+        if not b.id.strip():  # the typed add refuses this too
+            notes.append(_note([], "invalid_id", "add: a new object needs a non-empty id"))
+            continue
         if b.id in objs:
             notes.append(_note([b.id], "duplicate_id",
                                f"add: an object with id {b.id!r} already exists"))

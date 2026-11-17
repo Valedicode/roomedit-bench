@@ -1,3 +1,5 @@
+import pytest
+
 from c5 import checker as ck
 from c5.executor import apply_patch, execute, undo
 from c5.scene import (
@@ -67,6 +69,17 @@ def test_patch_reports_unknown_and_duplicate_ids():
     assert ex.scene.objects == S0.objects
     assert [n.failure_mode for n in ex.notes] == ["unknown_id", "duplicate_id", "unknown_id"]
     assert all(n.source == "intent" and n.status == "unsatisfied" for n in ex.notes)
+
+@pytest.mark.parametrize("bad_id", ["", "   "])
+def test_patch_refuses_an_add_with_an_empty_id(bad_id):
+    ex = apply_patch(S0, patch(adds=[box(bad_id, 4.0, 3.0)]))
+    assert ex.scene.objects == S0.objects
+    assert [(n.failure_mode, n.matched_ids) for n in ex.notes] == [("invalid_id", [])]
+
+
+def test_typed_add_refuses_an_empty_id_too():
+    ex = execute(ROOM, [S0], act("add", "", category="lamp"), CATALOGUE)
+    assert ex.scene.objects == S0.objects and ex.notes[0].failure_mode == "infeasible"
 
 # ---------------------------------------------------------------- undo
 
