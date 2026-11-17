@@ -16,8 +16,10 @@ Per op:
 * ``move(obj, relation, anchor)``: grid search; away_from/toward are handled as a nudge.
 * ``nudge(obj, away_from|toward, anchor, amount)``: step along the anchor-to-object direction (or
   the wall normal) until the distance changed by max(amount, RELATIVE_DELTA_M).
-* ``rotate(obj, facing, anchor)`` faces the anchor in place; ``rotate(obj, amount)`` adds degrees;
-  ``rotate(obj, against_wall)`` is handled as a move.
+* ``rotate(obj, facing, anchor)`` faces the anchor exactly; ``rotate(obj, amount)`` adds degrees;
+  ``rotate(obj, against_wall)`` is handled as a move. A rotate turns in place when the turned
+  object fits there; otherwise it takes the smallest move (same candidate order) that lets it
+  turn, since a turn swings the corners out and can collide with a neighbour it touched.
 * ``add(obj=new id, category, relation?, anchor?)``: footprint from the catalogue, yaw 0 unless the
   relation needs another; candidates ordered by distance to the anchor (or the room centre).
 * ``delete(obj)`` removes it. ``swap(obj, anchor)`` exchanges centres, each keeps its yaw.
@@ -180,6 +182,7 @@ def _always(_: Scene) -> bool:
 def _search(
     room: Room, scene: Scene, box: Box, relation: str | None, anchor_id: str | None,
     ref: np.ndarray, ref_yaw: float, keeps: Keeps = _always, keep_note: str = "",
+    what: str | None = None,
 ) -> Solution:
     anchor = _resolve(scene, anchor_id)
     claim = (
@@ -197,7 +200,8 @@ def _search(
             continue
         if physically_valid(room, scene, after, [cand.id]):
             return Solution(after)
-    what = f"{relation}({box.id}, {anchor_id})" if relation else f"a free spot for {box.id}"
+    if what is None:
+        what = f"{relation}({box.id}, {anchor_id})" if relation else f"a free spot for {box.id}"
     return _infeasible(f"no valid pose satisfies {what}{keep_note}")
 
 
@@ -335,22 +339,18 @@ def solve(
         return _infeasible(reason)
 
     if op == "rotate":
-        if action.relation == "facing":
-            target = _target_point(_resolve(scene, action.anchor), room)
-            cand = _pose(box, box.x, box.z, _facing_yaw(box.x, box.z, target))
-        elif action.relation == "against_wall":
-            return _search(room, scene, box, "against_wall", action.anchor,
-                           np.array([box.x, box.z]), box.yaw_deg, keeps, keep_note)
-        elif action.relation is None and action.amount is not None:
-            cand = _pose(box, box.x, box.z, box.yaw_deg + action.amount)
-        else:
-            return _infeasible("rotate needs facing, against_wall or an amount in degrees")
-        after = _with(scene, cand)
-        if not keeps(after):
-            return _infeasible(f"rotating {box.id} in place breaks {kept}")
-        if physically_valid(room, scene, after, [cand.id]):
-            return Solution(after)
-        return _infeasible(f"rotating {box.id} in place collides, leaves the room or blocks a door")
+        # The search tries the current position first (displacement 0), so the object turns in
+        # place whenever that fits, and otherwise moves as little as possible to where it fits.
+        here = np.array([box.x, box.z])
+        if action.relation in ("facing", "against_wall"):
+            return _search(room, scene, box, action.relation, action.anchor, here,
+                           box.yaw_deg, keeps, keep_note)
+        if action.relation is None and action.amount is not None:
+            turned = _pose(box, box.x, box.z, box.yaw_deg + action.amount)
+            return _search(room, scene, turned, None, None, here, turned.yaw_deg, keeps,
+                           keep_note, what=f"a spot where {box.id} fits turned to "
+                                           f"{turned.yaw_deg:.0f}°")
+        return _infeasible("rotate needs facing, against_wall or an amount in degrees")
 
     if op == "nudge" or (op == "move" and action.relation in ck.RELATIVE):
         if action.relation is None:

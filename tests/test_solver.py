@@ -1,8 +1,10 @@
 import math
 
+import numpy as np
 import pytest
 
 from c5 import checker as ck
+from c5 import geometry as geo
 from c5 import solver as sv
 from c5.scene import Box, CatalogueEntry, Door, RelationClaim, Room, Scene, TypedAction
 
@@ -240,3 +242,49 @@ def test_keep_blocks_a_delete_that_breaks_an_earlier_relation():
     sol = sv.solve(ROOM, scene(box("chair", 3.6, 2.0), DESK), act("delete", "desk"), CATALOGUE,
                    keep=keep)
     assert sol.scene is None and sol.reason == "deleting desk breaks near(chair, desk)"
+
+# ---------------------------------------------------------------- rotate fallback
+
+
+def touching_chair(z=2.25):
+    return box("chair", 3.1 + 0.25, z)  # its west edge touches the desk's east edge (x = 3.1)
+
+
+def collides_in_place(chair, yaw):
+    turned = chair.model_copy(update={"yaw_deg": yaw})
+    return geo.penetration(turned, DESK) > ck.COLLISION_M
+
+
+def test_rotate_facing_moves_as_little_as_possible_when_turning_in_place_collides():
+    chair = touching_chair()
+    in_place_yaw = sv._facing_yaw(chair.x, chair.z, np.array([DESK.x, DESK.z]))
+    assert collides_in_place(chair, in_place_yaw)  # the end-to-end case: B0 used to get stuck
+    before, after = solved(act("rotate", "chair", "facing", "desk"), chair, DESK)
+    turned = get(after, "chair")
+    assert holds("facing", "chair", "desk", before, after)
+    assert_clean(ROOM, before, after)
+    assert 0 < math.hypot(turned.x - chair.x, turned.z - chair.z) <= 0.15  # a small step away
+
+
+def test_rotate_by_amount_moves_only_when_the_turn_does_not_fit():
+    chair = touching_chair(z=2.0)
+    assert collides_in_place(chair, 45.0)
+    before, after = solved(act("rotate", "chair", amount=45), chair, DESK)
+    turned = get(after, "chair")
+    assert turned.yaw_deg == pytest.approx(45.0)
+    assert_clean(ROOM, before, after)
+    assert 0 < math.hypot(turned.x - chair.x, turned.z - chair.z) <= 0.15
+    # with room to turn, the same action stays in place
+    free = box("chair", 4.0, 0.8)
+    _, after = solved(act("rotate", "chair", amount=45), free, DESK)
+    assert (get(after, "chair").x, get(after, "chair").z) == (free.x, free.z)
+
+
+def test_rotate_fallback_still_keeps_earlier_relations():
+    chair = touching_chair()
+    keep = [RelationClaim(subject="chair", relation="near", anchor="desk")]
+    s = scene(chair, DESK)
+    sol = sv.solve(ROOM, s, act("rotate", "chair", "facing", "desk"), CATALOGUE, keep=keep)
+    assert sol.scene is not None
+    assert holds("near", "chair", "desk", s, sol.scene)
+    assert holds("facing", "chair", "desk", s, sol.scene)
