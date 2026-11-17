@@ -24,12 +24,16 @@ Per op:
 * ``undo`` needs the scene history and is handled by the executor.
 
 ``amount`` is ignored for ``move`` (the relation decides the pose).
+
+Multi-action replies: the executor solves a reply's actions in order. ``keep`` carries the
+relations declared by the earlier actions; a candidate is accepted only if they all still hold
+(judged against ``turn_before``, the scene before the whole reply, as the checker does).
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -166,9 +170,16 @@ def _could_hold(relation: str | None, cand: Box, anchor: ck.Anchor | None) -> bo
     return True
 
 
+Keeps = Callable[[Scene], bool]  # do the earlier actions' relations still hold in this scene?
+
+
+def _always(_: Scene) -> bool:
+    return True
+
+
 def _search(
     room: Room, scene: Scene, box: Box, relation: str | None, anchor_id: str | None,
-    ref: np.ndarray, ref_yaw: float,
+    ref: np.ndarray, ref_yaw: float, keeps: Keeps = _always, keep_note: str = "",
 ) -> Solution:
     anchor = _resolve(scene, anchor_id)
     claim = (
@@ -182,10 +193,12 @@ def _search(
             continue
         if claim is not None and ck.evaluate_claim(claim, room, scene, after).status != "satisfied":
             continue
+        if not keeps(after):
+            continue
         if physically_valid(room, scene, after, [cand.id]):
             return Solution(after)
     what = f"{relation}({box.id}, {anchor_id})" if relation else f"a free spot for {box.id}"
-    return _infeasible(f"no valid pose satisfies {what}")
+    return _infeasible(f"no valid pose satisfies {what}{keep_note}")
 
 
 def _resolve(scene: Scene, anchor_id: str | None) -> ck.Anchor | None:
@@ -219,7 +232,10 @@ def _check_anchor(scene: Scene, a: TypedAction) -> str | None:
     return None
 
 
-def _nudge(room: Room, scene: Scene, box: Box, a: TypedAction) -> Solution:
+def _nudge(
+    room: Room, scene: Scene, box: Box, a: TypedAction, keeps: Keeps = _always,
+    keep_note: str = "",
+) -> Solution:
     if a.relation not in ck.RELATIVE:
         return _infeasible("nudge needs away_from or toward")
     anchor = _resolve(scene, a.anchor)
@@ -244,20 +260,32 @@ def _nudge(room: Room, scene: Scene, box: Box, a: TypedAction) -> Solution:
         if not moved_enough:
             continue
         after = _with(scene, cand)
-        if physically_valid(room, scene, after, [cand.id]):
+        if keeps(after) and physically_valid(room, scene, after, [cand.id]):
             return Solution(after)
     return _infeasible(f"{box.id} cannot move {need:.2f} m {a.relation.replace('_', ' ')} "
-                       f"{a.anchor} without a collision, leaving the room or blocking a door")
+                       f"{a.anchor} without a collision, leaving the room or blocking a door"
+                       f"{keep_note}")
 
 
 def solve(
-    room: Room, scene: Scene, action: TypedAction, catalogue: Mapping[str, CatalogueEntry]
+    room: Room, scene: Scene, action: TypedAction, catalogue: Mapping[str, CatalogueEntry],
+    *, keep: Sequence[RelationClaim] = (), turn_before: Scene | None = None,
 ) -> Solution:
-    """Concrete scene for a typed action (``undo`` is the executor's job)."""
+    """Concrete scene for a typed action (``undo`` is the executor's job).
+
+    ``keep``: relations declared by earlier actions of the same reply, which must still hold,
+    judged against ``turn_before`` (the scene before the reply; defaults to ``scene``).
+    """
     objs = {o.id: o for o in scene.objects}
     op = action.op
     if op == "undo":
         return _infeasible("undo is handled by the executor")
+    before = turn_before or scene
+    kept = ", ".join(ck.claim_text(c) for c in keep)
+    keep_note = f" while keeping {kept}" if keep else ""
+
+    def keeps(after: Scene) -> bool:
+        return all(ck.evaluate_claim(c, room, before, after).status == "satisfied" for c in keep)
 
     if op == "add":
         if not action.obj:
@@ -276,14 +304,18 @@ def solve(
         anchor = _resolve(scene, action.anchor)
         ref = (_target_point(anchor, room) if anchor is not None
                else np.array([room.width / 2, room.depth / 2]))
-        return _search(room, scene, new, action.relation, action.anchor, ref, 0.0)
+        return _search(room, scene, new, action.relation, action.anchor, ref, 0.0, keeps,
+                       keep_note)
 
     if not action.obj or action.obj not in objs:
         return _infeasible(f"no object with id {action.obj!r}")
     box = objs[action.obj]
 
     if op == "delete":
-        return Solution(_with(scene, drop=[box.id]))
+        after = _with(scene, drop=[box.id])
+        if keeps(after):
+            return Solution(after)
+        return _infeasible(f"deleting {box.id} breaks {kept}")
 
     if op == "swap":
         other = objs.get(action.anchor or "")
@@ -292,6 +324,8 @@ def solve(
         a2 = _pose(box, other.x, other.z, box.yaw_deg)
         b2 = _pose(other, box.x, box.z, other.yaw_deg)
         after = _with(scene, a2, b2)
+        if not keeps(after):
+            return _infeasible(f"swapping {box.id} and {other.id} breaks {kept}")
         if physically_valid(room, scene, after, [a2.id, b2.id]):
             return Solution(after)
         return _infeasible(f"swapping {box.id} and {other.id} collides, leaves the room or "
@@ -306,12 +340,14 @@ def solve(
             cand = _pose(box, box.x, box.z, _facing_yaw(box.x, box.z, target))
         elif action.relation == "against_wall":
             return _search(room, scene, box, "against_wall", action.anchor,
-                           np.array([box.x, box.z]), box.yaw_deg)
+                           np.array([box.x, box.z]), box.yaw_deg, keeps, keep_note)
         elif action.relation is None and action.amount is not None:
             cand = _pose(box, box.x, box.z, box.yaw_deg + action.amount)
         else:
             return _infeasible("rotate needs facing, against_wall or an amount in degrees")
         after = _with(scene, cand)
+        if not keeps(after):
+            return _infeasible(f"rotating {box.id} in place breaks {kept}")
         if physically_valid(room, scene, after, [cand.id]):
             return Solution(after)
         return _infeasible(f"rotating {box.id} in place collides, leaves the room or blocks a door")
@@ -319,10 +355,10 @@ def solve(
     if op == "nudge" or (op == "move" and action.relation in ck.RELATIVE):
         if action.relation is None:
             return _infeasible("nudge needs away_from or toward and an anchor")
-        return _nudge(room, scene, box, action)
+        return _nudge(room, scene, box, action, keeps, keep_note)
 
     # move
     if action.relation is None:
         return _infeasible("move needs a relation")
     return _search(room, scene, box, action.relation, action.anchor,
-                   np.array([box.x, box.z]), box.yaw_deg)
+                   np.array([box.x, box.z]), box.yaw_deg, keeps, keep_note)

@@ -11,6 +11,7 @@ from c5.scene import (
     Room,
     Scene,
     TypedAction,
+    TypedReply,
 )
 
 ROOM = Room(id="r", width=5, depth=4, doors=[])
@@ -123,3 +124,51 @@ def test_infeasible_typed_action_is_a_reported_noop():
     note = ex.notes[0]
     assert note.failure_mode == "infeasible" and note.matched_ids == ["ghost", "desk"]
     assert note.repair_hint == "move: no object with id 'ghost'"
+
+
+# ---------------------------------------------------------------- multi-action replies
+
+
+def reply(*actions):
+    return TypedReply(actions=list(actions))
+
+
+def holds(relation, subject, anchor, before, after):
+    claim = RelationClaim(subject=subject, relation=relation, anchor=anchor)
+    return ck.evaluate_claim(claim, ROOM, before, after).status == "satisfied"
+
+
+def test_reply_applies_actions_in_order_on_the_running_scene():
+    # the lamp is placed next to the chair where action 1 left it
+    ex = execute(ROOM, [S0], reply(act("move", "chair", "near", "desk"),
+                                   act("add", "lamp_1", "near", "chair", category="lamp")),
+                 CATALOGUE)
+    assert ex.notes == [] and ex.scene.version == 1
+    assert holds("near", "chair", "desk", S0, ex.scene)
+    assert holds("near", "lamp_1", "chair", S0, ex.scene)
+
+
+def test_later_actions_must_keep_earlier_relations():
+    # moving the desk to the north wall cannot keep the chair near it, so nothing changes
+    far_chair = box("chair", 2.5, 3.6)
+    s = scene(far_chair, DESK)
+    ex = execute(ROOM, [s], reply(act("move", "chair", "near", "desk"),
+                                  act("move", "desk", "against_wall", "north")), CATALOGUE)
+    assert ex.scene.objects == s.objects and ex.scene.version == 1  # all or nothing
+    note = ex.notes[0]
+    assert note.failure_mode == "infeasible"
+    assert note.repair_hint.startswith("action 2 (move): no valid pose satisfies against_wall")
+    assert "while keeping near(chair, desk)" in note.repair_hint
+
+
+def test_single_action_reply_reports_like_a_bare_action():
+    ex = execute(ROOM, [S0], reply(act("move", "ghost", "near", "desk")), CATALOGUE)
+    assert ex.notes[0].repair_hint == "move: no object with id 'ghost'"
+
+
+def test_undo_must_stand_alone():
+    s1 = scene(box("chair", 3.0, 1.0), DESK, version=1)
+    assert execute(ROOM, [S0, s1], reply(act("undo")), CATALOGUE).scene.objects == S0.objects
+    ex = execute(ROOM, [S0, s1], reply(act("undo"), act("delete", "chair")), CATALOGUE)
+    assert ex.scene.objects == s1.objects
+    assert ex.notes[0].repair_hint == "undo must be the only action in a reply"

@@ -37,6 +37,13 @@
   and the result is physically valid is chosen. Yaw changes only when the relation needs it
   (`facing`, `against_wall`). If no candidate qualifies, the action is infeasible: the turn is a
   logged no-op and the reason is fed back (only conditions with feedback see it).
+- A typed reply (B0, B) is a list of 1 to 4 actions, applied in order. Each action is solved on
+  the scene the previous ones left and must keep the relations declared by the earlier actions
+  of the same reply. The reply is all or nothing, like a patch: if any action is infeasible, the
+  turn is a logged no-op and that action's reason is fed back. `undo` must be the only action in
+  its reply.
+- A new object needs a non-empty id in both arms; the prompt asks for `<category>_<number>`, but
+  the exact id is not required (gold should identify an added object by category and turn).
 - Monotonicity (breaking an earlier declared intent) is a warning only and never triggers a
   retry by itself.
 - Runs use a non-zero temperature, and the pilot checks that different seeds give different

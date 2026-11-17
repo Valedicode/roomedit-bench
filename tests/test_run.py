@@ -11,10 +11,15 @@ from c5.scene import FeedbackRecord, RelationClaim, TurnLog
 FIXTURES = Path(__file__).parent / "fixtures"
 VALID = {
     "A": '{"updates":[],"adds":[],"deletes":[],"intent":[]}',
-    "B": '{"op":"rotate","obj":"chair_1","category":null,"relation":null,"anchor":null,'
-         '"amount":0}',  # feasible and changes nothing
+    "B": '{"actions":[{"op":"rotate","obj":"chair_1","category":null,"relation":null,'
+         '"anchor":null,"amount":0}]}',  # feasible and changes nothing
 }
 VALID["A+C"], VALID["B0"] = VALID["A"], VALID["B"]
+
+
+def reply(*actions):
+    """A typed reply holding the given action JSON strings."""
+    return '{"actions":[' + ",".join(actions) + "]}"
 
 
 @pytest.fixture
@@ -237,6 +242,7 @@ NEAR = (
     '{"op":"move","obj":"chair_1","category":null,"relation":"near","anchor":"desk_1",'
     '"amount":null}'
 )
+NEAR = reply(NEAR)
 
 
 def test_earlier_claims_reach_the_checker_across_turns_and_resume(tmp_path, task):
@@ -275,11 +281,13 @@ def test_default_checker_feedback_is_logged_in_every_condition(tmp_path, task):
         assert valid and all(a.feedback for a in valid)
 
 
-UNDO = '{"op":"undo","obj":null,"category":null,"relation":null,"anchor":null,"amount":null}'
+UNDO = reply('{"op":"undo","obj":null,"category":null,"relation":null,"anchor":null,'
+             '"amount":null}')
 MOVE_FAR = (
     '{"op":"move","obj":"chair_1","category":null,"relation":"away_from","anchor":"desk_1",'
     '"amount":0.5}'
 )
+MOVE_FAR = reply(MOVE_FAR)
 
 
 def test_typed_undo_restores_the_scene_across_turns(tmp_path, task):
@@ -300,6 +308,7 @@ GHOST = (
     '{"op":"move","obj":"ghost","category":null,"relation":"near","anchor":"desk_1",'
     '"amount":null}'
 )
+GHOST = reply(GHOST)
 
 
 @pytest.mark.parametrize(("condition", "n_attempts"), [("B0", 1), ("B", 3)])

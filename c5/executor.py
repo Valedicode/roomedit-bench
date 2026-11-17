@@ -3,9 +3,12 @@
 * ``PosePatch`` (Direct): applied as written. Direct is not blocked from moving objects it did not
   name (docs/conventions.md); objects are only removed through ``deletes``. References to unknown
   ids, adds with an empty id and adds that reuse an existing id are skipped and reported.
-* ``undo`` (typed): restores the scene as it was before the last turn that changed it.
-* Other typed ops: ``solver.solve``. An infeasible action leaves the scene unchanged and is
-  reported.
+* ``TypedReply`` (typed): its actions are solved in order with ``solver.solve``, each on the
+  scene the previous ones left, keeping the relations the earlier actions declared. The reply
+  is all or nothing: if any action is infeasible the scene is unchanged and that action's
+  reason is reported.
+* ``undo`` (typed, and only as the sole action of a reply): restores the scene as it was before
+  the last turn that changed it.
 
 Reports are ``intent`` feedback records, logged in every condition; as with all feedback, only
 A+C and B see them and retry. The resulting scene's version is always the current version + 1.
@@ -16,13 +19,16 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
+from c5 import checker as ck
 from c5.scene import (
     CatalogueEntry,
     FeedbackRecord,
     PosePatch,
+    RelationClaim,
     Room,
     Scene,
     TypedAction,
+    TypedReply,
 )
 from c5.solver import solve
 
@@ -88,17 +94,30 @@ def undo(history: Sequence[Scene]) -> Execution:
 def execute(
     room: Room,
     history: Sequence[Scene],
-    output: TypedAction | PosePatch,
+    output: TypedReply | TypedAction | PosePatch,
     catalogue: Mapping[str, CatalogueEntry],
 ) -> Execution:
-    """Next scene for ``output``, given the committed scenes ``history`` (s_0 .. s_t)."""
+    """Next scene for ``output``, given the committed scenes ``history`` (s_0 .. s_t).
+
+    A bare ``TypedAction`` is treated as a one-action reply.
+    """
     current = history[-1]
     if isinstance(output, PosePatch):
         return apply_patch(current, output)
-    if output.op == "undo":
-        return undo(history)
-    sol = solve(room, current, output, catalogue)
-    if sol.scene is None:
-        return Execution(_bump(current), [_note([output.obj, output.anchor], "infeasible",
-                                                f"{output.op}: {sol.reason}")])
-    return Execution(_bump(current, sol.scene.objects))
+    actions = ck.actions_of(output)
+    if any(a.op == "undo" for a in actions):
+        if len(actions) == 1:
+            return undo(history)
+        return Execution(_bump(current), [_note([], "infeasible",
+                                                "undo must be the only action in a reply")])
+    scene = current
+    kept: list[RelationClaim] = []  # relations the earlier actions declared
+    for i, a in enumerate(actions, 1):
+        sol = solve(room, scene, a, catalogue, keep=kept, turn_before=current)
+        if sol.scene is None:
+            where = a.op if len(actions) == 1 else f"action {i} ({a.op})"
+            return Execution(_bump(current), [_note([a.obj, a.anchor], "infeasible",
+                                                    f"{where}: {sol.reason}")])
+        scene = sol.scene
+        kept += ck.claims_of(a)
+    return Execution(_bump(current, scene.objects))

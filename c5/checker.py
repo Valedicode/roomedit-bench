@@ -4,8 +4,9 @@ Every threshold is copied from docs/relations.md; change it there first. The che
 gold (hard rule 4): it judges the scene against physics and against the model's own declared
 claims. It reports, it never repairs.
 
-Parity: a typed action and a pose patch are both turned into ``RelationClaim``s, so the two
-format arms get word-for-word identical feedback for the same claim.
+Parity: a typed reply (each of its actions) and a pose patch are both turned into
+``RelationClaim``s, so the two format arms get word-for-word identical feedback for the same
+claim. A reply's claims are all judged on the final scene.
 
 Implementation choices not fixed by the docs (kept small, easy to change):
 * ``EPS`` (1e-9 m or degrees) absorbs floating-point noise at the inclusive thresholds (≤, ≥)
@@ -40,8 +41,11 @@ from c5.scene import (
     Scene,
     Status,
     TypedAction,
+    TypedReply,
     Wall,
 )
+
+Output = TypedReply | TypedAction | PosePatch  # a model output, or one typed action of it
 
 # ------------------------------------------------------------------ thresholds (relations.md)
 
@@ -412,22 +416,38 @@ def check_physical(room: Room, scene: Scene) -> list[FeedbackRecord]:
 # ------------------------------------------------------------------ claims, targets, check
 
 
-def claims_of(output: TypedAction | PosePatch) -> list[RelationClaim]:
-    """The relations a model output declares: a patch's intent, or a typed action's relation."""
+def actions_of(output: Output) -> list[TypedAction]:
+    """The typed actions in an output, in order (none for a patch)."""
+    if isinstance(output, PosePatch):
+        return []
+    return list(output.actions) if isinstance(output, TypedReply) else [output]
+
+
+def is_undo(output: Output) -> bool:
+    return any(a.op == "undo" for a in actions_of(output))
+
+
+def claims_of(output: Output) -> list[RelationClaim]:
+    """The relations a model output declares: a patch's intent, or each typed action's relation."""
     if isinstance(output, PosePatch):
         return list(output.intent)
-    if output.relation is None:
-        return []
-    return [RelationClaim(subject=output.obj or "", relation=output.relation, anchor=output.anchor)]
+    return [
+        RelationClaim(subject=a.obj or "", relation=a.relation, anchor=a.anchor)
+        for a in actions_of(output)
+        if a.relation is not None
+    ]
 
 
-def targets_of(output: TypedAction | PosePatch) -> set[str]:
+def targets_of(output: Output) -> set[str]:
     """Object ids the output names as edited."""
     if isinstance(output, PosePatch):
         return {u.id for u in output.updates} | {b.id for b in output.adds} | set(output.deletes)
-    ids = {output.obj} if output.obj else set()
-    if output.op == "swap" and output.anchor:
-        ids.add(output.anchor)
+    ids: set[str] = set()
+    for a in actions_of(output):
+        if a.obj:
+            ids.add(a.obj)
+        if a.op == "swap" and a.anchor:
+            ids.add(a.anchor)
     return ids
 
 
@@ -457,13 +477,13 @@ def check(
     room: Room,
     before: Scene,
     after: Scene,
-    output: TypedAction | PosePatch,
+    output: Output,
     earlier_claims: Sequence[RelationClaim] = (),
 ) -> list[FeedbackRecord]:
     """All feedback for one attempt: physical, then declared intent, then monotonicity."""
     records = check_physical(room, after)
     records += [evaluate_claim(c, room, before, after) for c in claims_of(output)]
-    if not (isinstance(output, TypedAction) and output.op == "undo"):
+    if not is_undo(output):
         records += check_monotonicity(room, before, after, earlier_claims, targets_of(output))
     return records
 

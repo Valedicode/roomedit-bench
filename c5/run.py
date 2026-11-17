@@ -53,7 +53,7 @@ from c5.scene import (
     Scene,
     TokenUsage,
     TurnLog,
-    TypedAction,
+    TypedReply,
 )
 
 CONDITIONS = ("A", "A+C", "B0", "B")
@@ -92,7 +92,7 @@ def load_tasks(tasks_dir: Path, split: str | None = None) -> list[Task]:
 
 
 def schema_model_for(condition: str) -> type[BaseModel]:
-    return PosePatch if condition in ("A", "A+C") else TypedAction
+    return PosePatch if condition in ("A", "A+C") else TypedReply
 
 
 def run_turn(
