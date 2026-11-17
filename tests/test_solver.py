@@ -217,3 +217,26 @@ def test_already_blocked_door_does_not_make_everything_infeasible():
     assert ck.door_blocked(DOOR_ROOM, s.objects, DOOR_ROOM.doors[0])
     sol = sv.solve(DOOR_ROOM, s, act("move", "chair", "against_wall", "south"), CATALOGUE)
     assert sol.scene is not None
+
+
+# ---------------------------------------------------------------- keep (multi-action replies)
+
+
+def test_keep_steers_the_search_to_a_pose_that_keeps_earlier_relations():
+    # without keep, the chair's cheapest beside-the-desk spot is on the desk's left (+x);
+    # requiring it to stay near the shelf on the west side forces the right side instead
+    chair = box("chair", 2.5, 3.2)
+    shelf = box("shelf", 1.0, 2.0, w=0.3, d=0.8, cat="shelf")
+    s = scene(chair, DESK, shelf)
+    plain = sv.solve(ROOM, s, act("move", "chair", "beside", "desk"), CATALOGUE).scene
+    keep = [RelationClaim(subject="chair", relation="near", anchor="shelf")]
+    kept = sv.solve(ROOM, s, act("move", "chair", "beside", "desk"), CATALOGUE, keep=keep).scene
+    assert not holds("near", "chair", "shelf", s, plain)
+    assert holds("near", "chair", "shelf", s, kept) and holds("beside", "chair", "desk", s, kept)
+
+
+def test_keep_blocks_a_delete_that_breaks_an_earlier_relation():
+    keep = [RelationClaim(subject="chair", relation="near", anchor="desk")]
+    sol = sv.solve(ROOM, scene(box("chair", 3.6, 2.0), DESK), act("delete", "desk"), CATALOGUE,
+                   keep=keep)
+    assert sol.scene is None and sol.reason == "deleting desk breaks near(chair, desk)"
