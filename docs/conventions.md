@@ -37,6 +37,9 @@
   and the result is physically valid is chosen. Yaw changes only when the relation needs it
   (`facing`, `against_wall`). If no candidate qualifies, the action is infeasible: the turn is a
   logged no-op and the reason is fed back (only conditions with feedback see it).
+- `rotate` turns in place when the turned object fits there. Otherwise it takes the smallest
+  move, in the same candidate order, that lets it turn: a turn swings the corners out, so an
+  object the solver placed touching a neighbour could otherwise never be turned.
 - A typed reply (B0, B) is a list of 1 to 4 actions, applied in order. Each action is solved on
   the scene the previous ones left and must keep the relations declared by the earlier actions
   of the same reply. The reply is all or nothing, like a patch: if any action is infeasible, the
