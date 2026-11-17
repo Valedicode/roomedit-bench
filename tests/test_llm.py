@@ -129,7 +129,66 @@ def test_openrouter_request_shape(schema):
     assert rf["type"] == "json_schema" and rf["json_schema"]["strict"] is True
     assert rf["json_schema"]["schema"] == schema
     assert seen["model"] == "some/model" and seen["seed"] == 5 and seen["temperature"] == 0.2
-    assert seen["extra_body"]["provider"]["require_parameters"] is True
+    assert seen["extra_body"]["provider"] == {"require_parameters": True}  # unpinned by default
+    assert comp.provider is None
+
+
+def fake_openrouter(seen, served_by="DeepInfra"):
+    def create(**kw):
+        seen.update(kw)
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content="{}"))],
+            usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1, cost=0.0),
+            provider=served_by,
+        )
+
+    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+
+def test_provider_pin_is_sent_with_no_fallback_and_the_server_is_recorded(schema):
+    seen = {}
+    backend = OpenRouterBackend(client=fake_openrouter(seen), provider_pin="deepinfra/fp8")
+    comp = backend.complete("m", MSGS, schema, 0.0, 1)
+    assert seen["extra_body"]["provider"] == {
+        "require_parameters": True, "order": ["deepinfra/fp8"], "allow_fallbacks": False}
+    assert comp.provider == "DeepInfra"
+
+
+def test_provider_is_stored_in_the_cache_and_ledger(tmp_path, schema):
+    backend = OpenRouterBackend(client=fake_openrouter({}), provider_pin="deepinfra/fp8")
+    c = client(tmp_path, backend)
+    first = c.call("m", MSGS, schema, 0.0, 1)
+    again = c.call("m", MSGS, schema, 0.0, 1)
+    assert first.provider == again.provider == "DeepInfra" and again.cached
+    assert [r[0] for r in c.db.execute("SELECT provider FROM calls")] == ["DeepInfra"] * 2
+
+
+def test_the_pin_is_part_of_the_cache_key(schema):
+    plain = cache_key("m", MSGS, schema, 0.0, 1)
+    assert cache_key("m", MSGS, schema, 0.0, 1, None) == plain  # unpinned keys are unchanged
+    assert cache_key("m", MSGS, schema, 0.0, 1, "deepinfra/fp8") != plain
+    assert cache_key("m", MSGS, schema, 0.0, 1, "deepinfra/fp8") != cache_key(
+        "m", MSGS, schema, 0.0, 1, "parasail/fp8")
+
+
+def test_a_cache_made_before_the_provider_column_still_opens(tmp_path, schema):
+    import sqlite3
+
+    path = tmp_path / "old.sqlite"
+    db = sqlite3.connect(path)
+    db.executescript(
+        "CREATE TABLE cache (key TEXT PRIMARY KEY, model TEXT, text TEXT, prompt_tokens INTEGER,"
+        " completion_tokens INTEGER, cost REAL, latency REAL);"
+        "CREATE TABLE calls (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, key TEXT, model TEXT,"
+        " cached INTEGER, prompt_tokens INTEGER, completion_tokens INTEGER, cost REAL,"
+        " latency REAL);"
+        f"INSERT INTO cache VALUES ('{cache_key('m', MSGS, schema, 0.0, 1)}', 'm', 'old', 1, 1,"
+        " 0.0, 0.1);"
+    )
+    db.commit()
+    db.close()
+    r = LLMClient(FakeModel(), path).call("m", MSGS, schema, 0.0, 1)
+    assert r.text == "old" and r.cached and r.provider is None
 
 
 def test_openrouter_requires_key(monkeypatch):

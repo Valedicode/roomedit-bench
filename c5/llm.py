@@ -39,6 +39,7 @@ class Completion:
     prompt_tokens: int
     completion_tokens: int
     cost: float
+    provider: str | None = None  # the company that served the call, when the backend knows
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class LLMResult:
     latency: float
     cached: bool
     key: str
+    provider: str | None = None
 
     def parse[T: BaseModel](self, model_cls: type[T]) -> T:
         return model_cls.model_validate_json(self.text)
@@ -88,15 +90,20 @@ def strict_schema(model_cls: type[BaseModel]) -> dict[str, Any]:
 
 
 def cache_key(
-    model: str, messages: Messages, schema: dict[str, Any], temperature: float, seed: int
+    model: str, messages: Messages, schema: dict[str, Any], temperature: float, seed: int,
+    provider: str | None = None,
 ) -> str:
-    payload = {
+    """Hash of the request. A provider pin is part of it (only when set, so unpinned keys keep
+    their value), because a reply from another provider is not the same experiment."""
+    payload: dict[str, Any] = {
         "model": model,
         "messages": messages,
         "schema": schema,
         "temperature": temperature,
         "seed": seed,
     }
+    if provider:
+        payload["provider"] = provider
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
@@ -105,9 +112,17 @@ def cache_key(
 
 
 class OpenRouterBackend:
-    """OpenAI SDK -> OpenRouter, strict json_schema structured output."""
+    """OpenAI SDK -> OpenRouter, strict json_schema structured output.
 
-    def __init__(self, api_key: str | None = None, client: Any = None) -> None:
+    ``provider_pin`` (an OpenRouter provider slug or tag such as ``deepinfra/fp8``) sends every
+    call to that one provider and forbids fallback, so a call fails rather than being served by
+    another company. ``None`` leaves routing to OpenRouter.
+    """
+
+    def __init__(
+        self, api_key: str | None = None, client: Any = None, provider_pin: str | None = None
+    ) -> None:
+        self.provider_pin = provider_pin or None
         if client is None:
             from openai import OpenAI
 
@@ -120,6 +135,9 @@ class OpenRouterBackend:
     def complete(
         self, model: str, messages: Messages, schema: dict[str, Any], temperature: float, seed: int
     ) -> Completion:
+        routing: dict[str, Any] = {"require_parameters": True}
+        if self.provider_pin:
+            routing |= {"order": [self.provider_pin], "allow_fallbacks": False}
         resp = self.client.chat.completions.create(
             model=model,
             messages=messages,
@@ -129,14 +147,18 @@ class OpenRouterBackend:
                 "type": "json_schema",
                 "json_schema": {"name": "response", "strict": True, "schema": schema},
             },
-            extra_body={"provider": {"require_parameters": True}, "usage": {"include": True}},
+            extra_body={"provider": routing, "usage": {"include": True}},
         )
         usage = resp.usage
+        served_by = getattr(resp, "provider", None)
+        if served_by is None and isinstance(getattr(resp, "model_extra", None), dict):
+            served_by = resp.model_extra.get("provider")
         return Completion(
             text=resp.choices[0].message.content or "",
             prompt_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
             completion_tokens=int(getattr(usage, "completion_tokens", 0) or 0),
             cost=float(getattr(usage, "cost", 0.0) or 0.0),
+            provider=str(served_by) if served_by else None,
         )
 
 
@@ -220,13 +242,18 @@ class LLMClient:
             """
             CREATE TABLE IF NOT EXISTS cache (
                 key TEXT PRIMARY KEY, model TEXT, text TEXT,
-                prompt_tokens INTEGER, completion_tokens INTEGER, cost REAL, latency REAL);
+                prompt_tokens INTEGER, completion_tokens INTEGER, cost REAL, latency REAL,
+                provider TEXT);
             CREATE TABLE IF NOT EXISTS calls (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, key TEXT, model TEXT,
                 cached INTEGER, prompt_tokens INTEGER, completion_tokens INTEGER,
-                cost REAL, latency REAL);
+                cost REAL, latency REAL, provider TEXT);
             """
         )
+        for table in ("cache", "calls"):  # databases made before the provider column existed
+            cols = {r[1] for r in self.db.execute(f"PRAGMA table_info({table})")}
+            if "provider" not in cols:
+                self.db.execute(f"ALTER TABLE {table} ADD COLUMN provider TEXT")
         self.db.commit()
         self.hits = 0
         self.misses = 0
@@ -239,17 +266,18 @@ class LLMClient:
         temperature: float = 0.0,
         seed: int = 0,
     ) -> LLMResult:
-        key = cache_key(model, messages, schema, temperature, seed)
+        pin = getattr(self.backend, "provider_pin", None)
+        key = cache_key(model, messages, schema, temperature, seed, pin)
         with self._key_lock(key):  # only one thread at a time works on a given request
             with self._db_lock:
                 row = self.db.execute(
-                    "SELECT text, prompt_tokens, completion_tokens, cost, latency FROM cache"
-                    " WHERE key=?",
+                    "SELECT text, prompt_tokens, completion_tokens, cost, latency, provider"
+                    " FROM cache WHERE key=?",
                     (key,),
                 ).fetchone()
                 if row is not None:
                     self.hits += 1
-                    result = LLMResult(*row, cached=True, key=key)
+                    result = LLMResult(*row[:5], cached=True, key=key, provider=row[5])
                     self._log(result, model, spent=False)
                     return result
                 self.misses += 1
@@ -258,13 +286,14 @@ class LLMClient:
             latency = time.perf_counter() - start
             result = LLMResult(
                 comp.text, comp.prompt_tokens, comp.completion_tokens, comp.cost, latency,
-                cached=False, key=key,
+                cached=False, key=key, provider=comp.provider,
             )
             with self._db_lock:
                 self.db.execute(
-                    "INSERT INTO cache VALUES (?,?,?,?,?,?,?)",
+                    "INSERT INTO cache (key, model, text, prompt_tokens, completion_tokens, cost,"
+                    " latency, provider) VALUES (?,?,?,?,?,?,?,?)",
                     (key, model, comp.text, comp.prompt_tokens, comp.completion_tokens, comp.cost,
-                     latency),
+                     latency, comp.provider),
                 )
                 self._log(result, model, spent=True)
             return result
@@ -277,10 +306,10 @@ class LLMClient:
         """Append to the ledger. The caller holds ``_db_lock``."""
         self.db.execute(
             "INSERT INTO calls (ts, key, model, cached, prompt_tokens, completion_tokens, cost,"
-            " latency) VALUES (?,?,?,?,?,?,?,?)",
+            " latency, provider) VALUES (?,?,?,?,?,?,?,?,?)",
             (
                 time.time(), r.key, model, int(not spent), r.prompt_tokens, r.completion_tokens,
-                r.cost if spent else 0.0, r.latency if spent else 0.0,
+                r.cost if spent else 0.0, r.latency if spent else 0.0, r.provider,
             ),
         )
         self.db.commit()
