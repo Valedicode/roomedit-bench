@@ -17,6 +17,7 @@ import json
 import os
 import random
 import sqlite3
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -199,14 +200,22 @@ def _generate(node: dict[str, Any], root: dict[str, Any], rng: random.Random) ->
 
 
 class LLMClient:
-    """Cached, logged access to a backend. All experiment LLM calls go through ``call``."""
+    """Cached, logged access to a backend. All experiment LLM calls go through ``call``.
+
+    Thread-safe. Database access is serialised by one lock, and identical requests made at the
+    same time are collapsed: the first thread calls the backend while the others wait and then
+    read its cached reply, so concurrency never changes what is spent or what a cell sees.
+    """
 
     def __init__(self, backend: Backend, cache_path: str | Path = DEFAULT_CACHE_PATH) -> None:
         self.backend = backend
         self.cache_path = Path(cache_path)
         if str(cache_path) != ":memory:":
             self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(str(cache_path))
+        self.db = sqlite3.connect(str(cache_path), check_same_thread=False)
+        self._db_lock = threading.Lock()
+        self._key_locks: dict[str, threading.Lock] = {}
+        self._key_locks_guard = threading.Lock()
         self.db.executescript(
             """
             CREATE TABLE IF NOT EXISTS cache (
@@ -231,31 +240,41 @@ class LLMClient:
         seed: int = 0,
     ) -> LLMResult:
         key = cache_key(model, messages, schema, temperature, seed)
-        row = self.db.execute(
-            "SELECT text, prompt_tokens, completion_tokens, cost, latency FROM cache WHERE key=?",
-            (key,),
-        ).fetchone()
-        if row is not None:
-            self.hits += 1
-            result = LLMResult(*row, cached=True, key=key)
-            self._log(result, model, spent=False)
+        with self._key_lock(key):  # only one thread at a time works on a given request
+            with self._db_lock:
+                row = self.db.execute(
+                    "SELECT text, prompt_tokens, completion_tokens, cost, latency FROM cache"
+                    " WHERE key=?",
+                    (key,),
+                ).fetchone()
+                if row is not None:
+                    self.hits += 1
+                    result = LLMResult(*row, cached=True, key=key)
+                    self._log(result, model, spent=False)
+                    return result
+                self.misses += 1
+            start = time.perf_counter()  # the slow network call runs outside the database lock
+            comp = self.backend.complete(model, messages, schema, temperature, seed)
+            latency = time.perf_counter() - start
+            result = LLMResult(
+                comp.text, comp.prompt_tokens, comp.completion_tokens, comp.cost, latency,
+                cached=False, key=key,
+            )
+            with self._db_lock:
+                self.db.execute(
+                    "INSERT INTO cache VALUES (?,?,?,?,?,?,?)",
+                    (key, model, comp.text, comp.prompt_tokens, comp.completion_tokens, comp.cost,
+                     latency),
+                )
+                self._log(result, model, spent=True)
             return result
-        self.misses += 1
-        start = time.perf_counter()
-        comp = self.backend.complete(model, messages, schema, temperature, seed)
-        latency = time.perf_counter() - start
-        self.db.execute(
-            "INSERT INTO cache VALUES (?,?,?,?,?,?,?)",
-            (key, model, comp.text, comp.prompt_tokens, comp.completion_tokens, comp.cost, latency),
-        )
-        result = LLMResult(
-            comp.text, comp.prompt_tokens, comp.completion_tokens, comp.cost, latency,
-            cached=False, key=key,
-        )
-        self._log(result, model, spent=True)
-        return result
+
+    def _key_lock(self, key: str) -> threading.Lock:
+        with self._key_locks_guard:
+            return self._key_locks.setdefault(key, threading.Lock())
 
     def _log(self, r: LLMResult, model: str, spent: bool) -> None:
+        """Append to the ledger. The caller holds ``_db_lock``."""
         self.db.execute(
             "INSERT INTO calls (ts, key, model, cached, prompt_tokens, completion_tokens, cost,"
             " latency) VALUES (?,?,?,?,?,?,?,?)",
@@ -268,11 +287,14 @@ class LLMClient:
 
     def totals(self) -> dict[str, float]:
         """Fresh (non-cached) spend so far, from the ledger."""
-        n, p, c, cost = self.db.execute(
-            "SELECT COUNT(*), COALESCE(SUM(prompt_tokens),0), COALESCE(SUM(completion_tokens),0),"
-            " COALESCE(SUM(cost),0) FROM calls WHERE cached=0"
-        ).fetchone()
+        with self._db_lock:
+            n, p, c, cost = self.db.execute(
+                "SELECT COUNT(*), COALESCE(SUM(prompt_tokens),0),"
+                " COALESCE(SUM(completion_tokens),0), COALESCE(SUM(cost),0)"
+                " FROM calls WHERE cached=0"
+            ).fetchone()
         return {"calls": n, "prompt_tokens": p, "completion_tokens": c, "cost": cost}
 
     def close(self) -> None:
-        self.db.close()
+        with self._db_lock:
+            self.db.close()

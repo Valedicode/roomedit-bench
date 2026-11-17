@@ -322,3 +322,41 @@ def test_cli_reports_only_this_invocations_calls(tmp_path, capsys):
     run.main(args)  # everything is already done
     out = capsys.readouterr().out
     assert "0 turns run" in out and "(0 fresh calls" in out
+
+
+def test_parallel_cells_write_the_same_logs_as_a_sequential_run(tmp_path, task):
+    seq_dir, seq_n = run_all(tmp_path / "seq", task, check_fn=silent_check,
+                             apply_fn=quiet_execute)
+    par_dir, par_n = run_all(tmp_path / "par", task, check_fn=silent_check,
+                             apply_fn=quiet_execute, workers=4)
+    assert par_n == seq_n and seq_n > 0
+    assert essence(read_logs(par_dir)) == essence(read_logs(seq_dir))
+    assert json.loads((par_dir / "manifest.json").read_text())["config"] == json.loads(
+        (seq_dir / "manifest.json").read_text())["config"]  # workers is not part of the config
+
+
+def test_parallel_cells_share_first_calls_like_a_sequential_run(tmp_path, task):
+    # A and A+C (and B0 and B) send identical first requests; concurrency must not double them
+    seq, par = FakeModel(), FakeModel()
+    run_all(tmp_path / "seq", task, client=make_client(tmp_path / "seq", seq),
+            check_fn=silent_check, apply_fn=quiet_execute)
+    run_all(tmp_path / "par", task, client=make_client(tmp_path / "par", par),
+            check_fn=silent_check, apply_fn=quiet_execute, workers=4)
+    assert par.calls == seq.calls
+
+
+def test_parallel_failure_propagates_and_the_run_resumes(tmp_path, task):
+    def crash_once(*args):
+        if not crash_once.done:
+            crash_once.done = True
+            raise RuntimeError("boom")
+        return quiet_execute(*args)
+
+    crash_once.done = False
+    with pytest.raises(RuntimeError, match="boom"):
+        run_all(tmp_path, task, apply_fn=crash_once, check_fn=silent_check, workers=3)
+    run_dir, _ = run_all(tmp_path, task, apply_fn=quiet_execute, check_fn=silent_check,
+                         workers=3)
+    clean_dir, _ = run_all(tmp_path / "clean", task, apply_fn=quiet_execute,
+                           check_fn=silent_check)
+    assert essence(read_logs(run_dir)) == essence(read_logs(clean_dir))

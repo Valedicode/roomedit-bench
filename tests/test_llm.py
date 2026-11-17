@@ -1,9 +1,13 @@
 import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
 
 from c5.llm import (
+    Completion,
     FakeModel,
     LLMClient,
     OpenRouterBackend,
@@ -137,3 +141,40 @@ def test_openrouter_requires_key(monkeypatch):
 def test_cached_text_is_json_round_trip(tmp_path, schema):
     r = client(tmp_path).call("m", MSGS, schema, 0.0, 3)
     json.loads(r.text)
+
+
+class SlowBackend:
+    """Counts backend calls and takes long enough for threads to overlap."""
+
+    def __init__(self, delay=0.15):
+        self.delay, self.calls, self._lock = delay, 0, threading.Lock()
+
+    def complete(self, model, messages, schema, temperature, seed):
+        with self._lock:
+            self.calls += 1
+        time.sleep(self.delay)
+        return Completion(f"reply-{messages[0]['content']}", 10, 5, 0.001)
+
+
+def test_identical_concurrent_requests_make_one_backend_call(tmp_path, schema):
+    backend = SlowBackend()
+    c = client(tmp_path, backend)
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(lambda _: c.call("m", MSGS, schema, 0.0, 1), range(8)))
+    assert backend.calls == 1 and (c.misses, c.hits) == (1, 7)
+    assert {r.text for r in results} == {"reply-move the bed"}
+    assert sum(not r.cached for r in results) == 1
+    assert c.totals()["calls"] == 1 and c.totals()["cost"] == pytest.approx(0.001)
+
+
+def test_different_concurrent_requests_all_run_and_are_logged(tmp_path, schema):
+    backend = SlowBackend()
+    c = client(tmp_path, backend)
+    reqs = [[{"role": "user", "content": f"m{i}"}] for i in range(6)]
+    t0 = time.perf_counter()
+    with ThreadPoolExecutor(6) as pool:
+        out = list(pool.map(lambda m: c.call("m", m, schema, 0.0, 1), reqs))
+    assert time.perf_counter() - t0 < 6 * backend.delay * 0.7  # they overlapped
+    assert [r.text for r in out] == [f"reply-m{i}" for i in range(6)]
+    assert backend.calls == 6 and c.totals()["calls"] == 6
+    assert c.db.execute("SELECT COUNT(*) FROM cache").fetchone()[0] == 6
