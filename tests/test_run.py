@@ -360,3 +360,25 @@ def test_parallel_failure_propagates_and_the_run_resumes(tmp_path, task):
     clean_dir, _ = run_all(tmp_path / "clean", task, apply_fn=quiet_execute,
                            check_fn=silent_check)
     assert essence(read_logs(run_dir)) == essence(read_logs(clean_dir))
+
+
+def test_manifest_records_the_provider_pin(tmp_path, task):
+    from types import SimpleNamespace
+
+    from c5.llm import OpenRouterBackend
+
+    def create(**kw):
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(
+                content='{"updates":[],"adds":[],"deletes":[],"intent":[]}'))],
+            usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1, cost=0.0),
+        )
+
+    raw = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    backend = OpenRouterBackend(client=raw, provider_pin="deepinfra/fp8")
+    run_dir, _ = run.run_experiment(
+        LLMClient(backend, tmp_path / "c.sqlite"), [task], models=["m"], conditions=["A"],
+        seeds=[1], runs_dir=tmp_path / "runs", run_id="p", check_fn=silent_check,
+        apply_fn=quiet_execute)
+    assert json.loads((run_dir / "manifest.json").read_text())["config"]["provider"] == (
+        "deepinfra/fp8")

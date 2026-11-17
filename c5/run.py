@@ -61,6 +61,9 @@ FEEDBACK_CONDITIONS = frozenset({"A+C", "B"})
 MAX_CHECKER_RETRIES = 2
 # Short names for the CLI. Slugs are pinned in docs/prereg.md at freeze (price/slug unconfirmed).
 MODEL_ALIASES = {"flash": "deepseek/deepseek-v4-flash-0731", "fake": "fake"}
+# OpenRouter provider tag all calls are pinned to (no fallback). Chosen from the providers that
+# serve the Flash slug with structured outputs and seed at fp8; confirm in docs/prereg.md.
+DEFAULT_PROVIDER = "deepinfra/fp8"
 
 # (room, committed scenes s_0..s_t, model output, catalogue) -> next scene + reports
 ApplyFn = Callable[
@@ -295,6 +298,7 @@ def run_experiment(
         "split": split, "models": models, "conditions": conditions, "seeds": seeds,
         "dialogues": [t.dialogue.id for t in tasks], "temperature": temperature,
         "backend": type(client.backend).__name__,
+        "provider": getattr(client.backend, "provider_pin", None),
     }
     run_id = run_id or default_run_id(config)
     run_dir = runs_dir / run_id
@@ -336,6 +340,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--backend", choices=["fake", "openrouter"], default="fake")
     p.add_argument("--cache", type=Path, default=None)
     p.add_argument("--temperature", type=float, default=0.0)
+    p.add_argument("--provider", default=DEFAULT_PROVIDER,
+                   help="OpenRouter provider tag every call is pinned to, no fallback "
+                        "(openrouter backend only); 'any' leaves routing to OpenRouter")
     p.add_argument("--workers", type=int, default=1,
                    help="cells to run at once; does not change the logs")
     args = p.parse_args(argv)
@@ -344,7 +351,8 @@ def main(argv: list[str] | None = None) -> int:
         from dotenv import load_dotenv
 
         load_dotenv()
-        backend: Any = OpenRouterBackend()
+        pin = None if args.provider.lower() in ("", "any", "none") else args.provider
+        backend: Any = OpenRouterBackend(provider_pin=pin)
     else:
         backend = FakeModel()
     cache = args.cache or args.runs_dir / "llm_cache.sqlite"
