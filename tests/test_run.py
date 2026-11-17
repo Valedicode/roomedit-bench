@@ -1,9 +1,10 @@
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
-from c5 import run
+from c5 import agents, run
 from c5.executor import Execution, execute
 from c5.llm import FakeModel, LLMClient
 from c5.scene import FeedbackRecord, RelationClaim, TurnLog
@@ -86,9 +87,11 @@ def test_prompts_identical_across_conditions(tmp_path, task):
 
     run_all(tmp_path, task, client=Spy(FakeModel(), tmp_path / "spy.sqlite"))
     # initial requests only (retries append assistant/user messages)
-    first_turn = [m for m in seen if len(m) == 2 and "History: []" in m[1]["content"]]
-    assert len(first_turn) == 4
-    assert all(m == first_turn[0] for m in first_turn)
+    no_history = f"{agents.LABELS['history']}: []"
+    first_turn = [m for m in seen if len(m) == 2 and no_history in m[1]["content"]]
+    assert len(first_turn) == 4  # in condition order: A, A+C, B0, B
+    assert first_turn[0] == first_turn[1] and first_turn[2] == first_turn[3]
+    assert first_turn[0][1] == first_turn[2][1]  # same user message in both arms
 
 
 def silent_check(room, before, after, output, earlier):
@@ -100,9 +103,23 @@ def quiet_execute(room, history, output, catalogue):
     return Execution(execute(room, history, output, catalogue).scene, [])
 
 
+def always_valid(model, messages, schema):
+    """A schema-valid reply for either arm that still varies with the request."""
+    n = int(hashlib.sha256(json.dumps(messages).encode()).hexdigest(), 16) % 90
+    if "actions" in schema.get("properties", {}):
+        return reply('{"op":"rotate","obj":"chair_1","category":null,"relation":null,'
+                     f'"anchor":null,"amount":{n}}}')
+    return ('{"updates":[{"id":"chair_1","x":null,"z":null,"yaw_deg":' + str(n) + '}],'
+            '"adds":[],"deletes":[],"intent":[]}')
+
+
 def test_resume_after_interruption_matches_clean_run(tmp_path, task):
-    clean_dir, _ = run_all(tmp_path / "clean", task, check_fn=silent_check,
-                           apply_fn=quiet_execute)
+    # every attempt is schema-valid, so each turn applies exactly once and the counts line up
+    def valid_client(where, name="cache.sqlite"):
+        return make_client(where, FakeModel(always_valid), name)
+
+    clean_dir, _ = run_all(tmp_path / "clean", task, client=valid_client(tmp_path / "clean"),
+                           check_fn=silent_check, apply_fn=quiet_execute)
 
     calls = {"n": 0}
 
@@ -114,7 +131,8 @@ def test_resume_after_interruption_matches_clean_run(tmp_path, task):
 
     broken = tmp_path / "broken"
     with pytest.raises(KeyboardInterrupt):
-        run_all(broken, task, apply_fn=crashing_apply, check_fn=silent_check)
+        run_all(broken, task, client=valid_client(broken), apply_fn=crashing_apply,
+                check_fn=silent_check)
     partial = sum(len(v) for v in read_logs(broken / "runs" / "t").values())
     assert partial == 4
 
@@ -126,7 +144,7 @@ def test_resume_after_interruption_matches_clean_run(tmp_path, task):
 
     # fresh client + fresh cache: resume must come from the JSONL logs, not the cache
     run_dir, executed = run_all(
-        broken, task, client=make_client(broken, name="other.sqlite"), apply_fn=counting_apply,
+        broken, task, client=valid_client(broken, "other.sqlite"), apply_fn=counting_apply,
         check_fn=silent_check,
     )
     assert executed == 8 and counted["n"] == 8
