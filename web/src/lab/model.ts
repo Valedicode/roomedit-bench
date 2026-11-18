@@ -33,8 +33,9 @@ export const TURNS: [string, string][] = [
 ];
 
 const POS: Record<PoseKey, Pose> = {
-  H1: [2, 1.2, 0], R: [3.1, 0.6, 0], H2: [3.9, 3.1, 270], K: [3.95, 0.6, 0], K2: [3.75, 0.6, 0],
-  F: [3.1, 0.95, 0], L: [0.85, 0.6, 0], LF: [0.85, 0.95, 0], KF: [3.95, 0.95, 0],
+  // yaw per docs/conventions.md: 180 faces north (towards the desk), 270 faces west
+  H1: [2, 1.2, 180], R: [3.1, 0.6, 180], H2: [3.9, 3.1, 270], K: [3.95, 0.6, 180], K2: [3.75, 0.6, 180],
+  F: [3.1, 0.95, 180], L: [0.85, 0.6, 180], LF: [0.85, 0.95, 180], KF: [3.95, 0.95, 180],
 };
 
 const bl: Frame = { c1: "H1", c2: "K", st: { chair_1: "target", chair_2: "violation" }, f: "blocked" };
@@ -93,7 +94,7 @@ export function sceneObjects(c: CondId, t: number, ai: number | null): SceneObje
     return { id, type: "chair", x: p[0], z: p[1], r: p[2], w: 0.48, d: 0.48, status: st[id] ?? null, prev: t > 0 && d > 0.01 ? q : null, delta: t > 0 ? d : 0 };
   };
   const fixed = (id: string, type: ObjectType, x: number, z: number, r: number, w: number, d: number): SceneObject => ({ id, type, x, z, r, w, d, status: null, prev: null, delta: 0 });
-  return [fixed("desk_1", "desk", 2, 0.45, 0, 1.4, 0.7), chair("chair_1", "c1"), chair("chair_2", "c2"), fixed("shelf_1", "shelf", 0.18, 2.5, 270, 1.0, 0.32), fixed("lamp_1", "lamp", 0.42, 0.42, 0, 0.32, 0.32)];
+  return [fixed("desk_1", "desk", 2, 0.45, 0, 1.4, 0.7), chair("chair_1", "c1"), chair("chair_2", "c2"), fixed("shelf_1", "shelf", 0.18, 2.5, 90, 1.0, 0.32), fixed("lamp_1", "lamp", 0.42, 0.42, 0, 0.32, 0.32)];
 }
 
 export interface Rule { ok: boolean; rule: string; val: string; hint?: string }

@@ -1,5 +1,7 @@
 // Small three.js room renderer for the Lab (display only; all logic lives in the Python core).
 // Ported from the design prototype's room3d.js. Metres, floor plane (x, z), yaw in degrees.
+// Same convention as the Python core (docs/conventions.md): rotation.y = yaw in radians and every
+// model is built with its front at local +z, so yaw 0 faces south (+z) and 90 faces east (+x).
 import * as THREE from "three";
 
 export type ObjectType = "chair" | "desk" | "shelf" | "lamp";
@@ -86,8 +88,8 @@ const BUILD: Record<ObjectType, (g: THREE.Group) => void> = {
     const p = parts(g), wood = std(0xbfa47c), fab = std(0xb5b2aa, 0.95);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach((s) => p.box(0.04, 0.43, 0.04, wood, s[0] * 0.2, 0.215, s[1] * 0.2));
     p.box(0.48, 0.07, 0.48, fab, 0, 0.465, 0);
-    p.box(0.04, 0.42, 0.04, wood, -0.2, 0.69, 0.22); p.box(0.04, 0.42, 0.04, wood, 0.2, 0.69, 0.22);
-    p.box(0.46, 0.34, 0.045, fab, 0, 0.74, 0.215);
+    p.box(0.04, 0.42, 0.04, wood, -0.2, 0.69, -0.22); p.box(0.04, 0.42, 0.04, wood, 0.2, 0.69, -0.22);
+    p.box(0.46, 0.34, 0.045, fab, 0, 0.74, -0.215); // backrest at -z: the front is local +z
   },
   desk(g) {
     const p = parts(g), top = std(0xd8c29d, 0.7), leg = std(0x8c8c88, 0.6), white = std(0xece9e2), dark = std(0x3c3f45, 0.5);
@@ -260,11 +262,11 @@ export class RoomView {
     }
     this.selObj = null;
     s.objects.forEach((o) => {
-      const dim = SIZE[o.type], rot = (-o.r * Math.PI) / 180, col = o.status ? COL[o.status] : null, sel = o.id === s.selected;
+      const dim = SIZE[o.type], rot = (o.r * Math.PI) / 180, col = o.status ? COL[o.status] : null, sel = o.id === s.selected;
       const g = new THREE.Group(); BUILD[o.type](g); g.position.set(o.x, 0, o.z); g.rotation.y = rot; g.userData.id = o.id;
       if (col !== null || sel) outline(g, col ?? 0x1c1c1a, (sel ? 0.034 : 0.02) * (sm ? 1.5 : 1));
       g.add(flat(new THREE.PlaneGeometry(dim[0] * 1.5, dim[1] * 1.6), decalMat({ map: tx.blob, opacity: 0.8 }), 0, 0.0022, 0, 2));
-      if ((col !== null || sel) && o.type === "chair") g.add(flat(new THREE.CircleGeometry(0.95, 20, Math.PI / 2 - 0.44, 0.88), decalMat({ color: col ?? 0x1c1c1a, opacity: 0.16 }), 0, 0.0066, 0, 31));
+      if ((col !== null || sel) && o.type === "chair") g.add(flat(new THREE.CircleGeometry(0.95, 20, -Math.PI / 2 - 0.44, 0.88), decalMat({ color: col ?? 0x1c1c1a, opacity: 0.16 }), 0, 0.0066, 0, 31));
       D.add(g);
       const rad = Math.hypot(dim[0], dim[1]) / 2 + 0.1;
       if (col !== null) {
@@ -276,7 +278,7 @@ export class RoomView {
         D.add(flat(new THREE.CircleGeometry(rad, 48), fill, o.x, 0.007, o.z, 32));
       }
       if (o.prev) {
-        const gh = new THREE.Group(); BUILD[o.type](gh); gh.position.set(o.prev[0], 0, o.prev[1]); gh.rotation.y = (-o.prev[2] * Math.PI) / 180;
+        const gh = new THREE.Group(); BUILD[o.type](gh); gh.position.set(o.prev[0], 0, o.prev[1]); gh.rotation.y = (o.prev[2] * Math.PI) / 180;
         const gm = new THREE.MeshBasicMaterial({ color: col ?? 0x8a8a84, transparent: true, opacity: 0.17, depthWrite: false });
         gh.traverse((m) => { if (m instanceof THREE.Mesh) { m.material = gm; m.castShadow = m.receiveShadow = false; m.renderOrder = 40; } });
         D.add(gh);
