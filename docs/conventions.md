@@ -28,6 +28,8 @@
 - Direct (A, A+C) is not blocked from moving objects it did not name; the unintended-change rate
   measures what that freedom costs. Deletion is still guarded: only an explicit delete (the typed
   `delete` op or a patch's `deletes`) may remove an object.
+- A patch is all or nothing, like a typed reply: if any entry refers to an unknown id, has an
+  empty id or reuses an id, nothing is applied and every faulty entry is reported.
 - `swap(obj, anchor)` exchanges the two objects' centres; each keeps its own yaw. It removes
   nothing.
 - A typed `add` names the new object's id (`obj`) and `category`; its width and depth come from
