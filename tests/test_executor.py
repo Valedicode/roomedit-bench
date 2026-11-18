@@ -71,6 +71,27 @@ def test_patch_reports_unknown_and_duplicate_ids():
     assert [n.failure_mode for n in ex.notes] == ["unknown_id", "duplicate_id", "unknown_id"]
     assert all(n.source == "intent" and n.status == "unsatisfied" for n in ex.notes)
 
+
+def test_a_patch_with_one_faulty_entry_changes_nothing():
+    # like a typed reply: the valid move of the chair is not applied either
+    ex = apply_patch(S0, patch(updates=[PoseUpdate(id="chair", x=3.0, z=None, yaw_deg=None)],
+                               deletes=["phantom"]))
+    assert ex.scene.objects == S0.objects and ex.scene.version == 1
+    assert [n.failure_mode for n in ex.notes] == ["unknown_id"]
+
+
+def test_two_adds_with_the_same_new_id_are_a_duplicate():
+    lamp = box("lamp_1", 4.0, 3.0, w=0.3, d=0.3, cat="lamp")
+    ex = apply_patch(S0, patch(adds=[lamp, lamp.model_copy(update={"x": 1.0})]))
+    assert ex.scene.objects == S0.objects
+    assert [n.failure_mode for n in ex.notes] == ["duplicate_id"]
+
+
+def test_a_patch_may_delete_what_it_adds():
+    lamp = box("lamp_1", 4.0, 3.0, w=0.3, d=0.3, cat="lamp")
+    ex = apply_patch(S0, patch(adds=[lamp], deletes=["lamp_1"]))
+    assert ex.notes == [] and ex.scene.objects == S0.objects
+
 @pytest.mark.parametrize("bad_id", ["", "   "])
 def test_patch_refuses_an_add_with_an_empty_id(bad_id):
     ex = apply_patch(S0, patch(adds=[box(bad_id, 4.0, 3.0)]))
