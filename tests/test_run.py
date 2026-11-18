@@ -198,6 +198,7 @@ def test_second_schema_failure_is_a_logged_noop(tmp_path, task):
     )
     assert len(log.attempts) == 2 and not any(a.schema_valid for a in log.attempts)
     assert log.scene_after.objects == task.scene.objects
+    assert log.committed is None
 
 
 def failing_check(room, before, after, output, earlier):
@@ -409,3 +410,51 @@ def test_manifest_records_the_provider_pin(tmp_path, task):
         apply_fn=quiet_execute)
     assert json.loads((run_dir / "manifest.json").read_text())["config"]["provider"] == (
         "deepinfra/fp8")
+
+
+MOVE_CHAIR = ('{"updates":[{"id":"chair_1","x":2.0,"z":2.0,"yaw_deg":null}],"adds":[],'
+              '"deletes":[],"intent":[{"subject":"chair_1","relation":"near","anchor":"desk_1"}]}')
+
+
+def chair_of(scene):
+    c = next(o for o in scene.objects if o.id == "chair_1")
+    return c.x, c.z
+
+
+def test_invalid_json_after_a_checker_retry_keeps_the_last_valid_attempt(tmp_path, task):
+    # A+C: valid edit, checker fails, the retry and its repair are invalid JSON
+    client = make_client(tmp_path, FakeModel([MOVE_CHAIR, "nope", "still nope"]))
+    log = run.run_turn(
+        client, model="m", condition="A+C", seed=1, temperature=0.0, task=task, turn_idx=0,
+        scene=task.scene, history=[], check_fn=failing_check,
+    )
+    assert [a.kind for a in log.attempts] == ["initial", "checker_retry", "schema_repair"]
+    assert log.committed == 0
+    assert chair_of(log.scene_after) == (2.0, 2.0) and log.scene_after.version == 1
+    assert run.committed_claims(log) == [
+        RelationClaim(subject="chair_1", relation="near", anchor="desk_1")]
+
+
+def test_same_first_reply_gives_the_same_scene_with_and_without_feedback(tmp_path, task):
+    # the case the commit rule exists for: A+C must not end up worse than A for the same reply
+    logs = {}
+    for cond in ("A", "A+C"):
+        client = make_client(tmp_path, FakeModel([MOVE_CHAIR, "nope", "still nope"]),
+                             name=f"{cond}.sqlite")
+        logs[cond] = run.run_turn(
+            client, model="m", condition=cond, seed=1, temperature=0.0, task=task,
+            turn_idx=0, scene=task.scene, history=[], check_fn=failing_check,
+        )
+    assert len(logs["A"].attempts) == 1 and logs["A"].committed == 0
+    assert logs["A"].scene_after == logs["A+C"].scene_after
+
+
+def test_after_the_retries_run_out_the_last_attempt_is_committed(tmp_path, task):
+    moves = [MOVE_CHAIR.replace("2.0,", f"{x},", 1) for x in ("2.0", "2.5", "3.0")]
+    client = make_client(tmp_path, FakeModel(moves))
+    log = run.run_turn(
+        client, model="m", condition="A+C", seed=1, temperature=0.0, task=task, turn_idx=0,
+        scene=task.scene, history=[], check_fn=failing_check,
+    )
+    assert [a.kind for a in log.attempts] == ["initial", "checker_retry", "checker_retry"]
+    assert log.committed == 2 and chair_of(log.scene_after) == (3.0, 2.0)

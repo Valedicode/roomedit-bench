@@ -178,6 +178,10 @@ class TurnLog(_Model):
     model: str
     seed: int
     attempts: list[Attempt]
+    committed: int | None = Field(
+        description="Index of the attempt whose edit became scene_after (the last schema-valid "
+                    "one), or null when no attempt was valid and the turn is a no-op."
+    )
     scene_after: Scene
     tokens: TokenUsage
     cost: float
