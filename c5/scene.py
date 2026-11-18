@@ -4,8 +4,8 @@ Conventions (see docs/conventions.md): metres; floor plane (x, z); yaw in degree
 (= three.js ``rotation.y``); an object's front is its local +z. Degrees are converted to
 radians in exactly one place (the geometry code, not here).
 
-ASSUMPTION to confirm: the room occupies x in [0, width], z in [0, depth] (origin at a corner).
-Box ``width`` is the extent along local x, ``depth`` the extent along local z.
+The room occupies x in [0, width], z in [0, depth], origin at the north-west corner (north is
+z = 0). Box ``width`` is the extent along local x, ``depth`` the extent along local z.
 
 LLM-facing models (TypedReply, PosePatch and everything they contain) declare every field
 without a default (optional values are ``X | None``) so the exported JSON Schema can be used
