@@ -2,8 +2,9 @@
 
 * ``PosePatch`` (Direct): applied as written. Direct is not blocked from moving objects it did not
   name (docs/conventions.md); objects are only removed through ``deletes``. The patch is all or
-  nothing: if any entry refers to an unknown id, has an empty id or reuses an id, the scene is
-  unchanged and every such entry is reported.
+  nothing: if any entry refers to an unknown id, has an empty id, reuses an id or adds a
+  category that is not in the size catalogue, the scene is unchanged and every such entry is
+  reported.
 * ``TypedReply`` (typed): its actions are solved in order with ``solver.solve``, each on the
   scene the previous ones left, keeping the relations the earlier actions declared. The reply
   is all or nothing: if any action is infeasible the scene is unchanged and that action's
@@ -54,8 +55,11 @@ def _bump(current: Scene, objects=None) -> Scene:
     return current.model_copy(update=update)
 
 
-def _patch_problems(current: Scene, patch: PosePatch) -> list[FeedbackRecord]:
-    """Every entry that refers to an unknown object, reuses an id or has an empty id."""
+def _patch_problems(
+    current: Scene, patch: PosePatch, catalogue: Mapping[str, CatalogueEntry]
+) -> list[FeedbackRecord]:
+    """Every entry that refers to an unknown object, has an empty id, reuses an id or adds a
+    category that is not in the size catalogue (the typed add has the same limits)."""
     existing = {o.id for o in current.objects}
     added: set[str] = set()
     notes = []
@@ -68,6 +72,9 @@ def _patch_problems(current: Scene, patch: PosePatch) -> list[FeedbackRecord]:
         elif b.id in existing or b.id in added:
             notes.append(_note([b.id], "duplicate_id",
                                f"add: an object with id {b.id!r} already exists"))
+        elif b.category not in catalogue:
+            notes.append(_note([b.id], "unknown_category",
+                               f"add: category {b.category!r} is not in the size catalogue"))
         else:
             added.add(b.id)
     for d in patch.deletes:
@@ -76,9 +83,11 @@ def _patch_problems(current: Scene, patch: PosePatch) -> list[FeedbackRecord]:
     return notes
 
 
-def apply_patch(current: Scene, patch: PosePatch) -> Execution:
+def apply_patch(
+    current: Scene, patch: PosePatch, catalogue: Mapping[str, CatalogueEntry]
+) -> Execution:
     """Apply the whole patch, or nothing if any entry is faulty (like a typed reply)."""
-    if notes := _patch_problems(current, patch):
+    if notes := _patch_problems(current, patch, catalogue):
         return Execution(_bump(current), notes)
     objs = {o.id: o for o in current.objects}
     order = [o.id for o in current.objects]
@@ -115,7 +124,7 @@ def execute(
     """
     current = history[-1]
     if isinstance(output, PosePatch):
-        return apply_patch(current, output)
+        return apply_patch(current, output, catalogue)
     actions = ck.actions_of(output)
     if any(a.op == "undo" for a in actions):
         if len(actions) == 1:

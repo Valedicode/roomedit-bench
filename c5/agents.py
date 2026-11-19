@@ -93,8 +93,8 @@ Your reply is a pose patch. You compute the exact coordinates yourself.
 - updates: one entry per existing object you change, with its id and the new x, z and yaw_deg. \
 Use null for a field that stays the same. List only objects you change.
 - adds: one full object per new object: id, category, x, z, yaw_deg, width, depth. Give a new \
-object an id of the form <category>_<number> that is not used yet, for example lamp_2. If its \
-category is in the size catalogue, use that width and depth.
+object an id of the form <category>_<number> that is not used yet, for example lamp_2. Use a \
+category from the size catalogue, with its width and depth.
 - deletes: the ids of objects to remove.
 - intent: every relation your edit is meant to make true, as {subject, relation, anchor}, using \
 the relation names above. The subject is the object you moved or added. Intent is not executed; \
@@ -102,8 +102,8 @@ it is checked against your coordinates. Leave intent empty only when the instruc
 spatial relation, for example a pure delete.
 - To undo the previous change, use the earlier turns below: set the objects it moved back to \
 their "before" poses, delete the objects it added, and add back the objects it deleted.
-If any entry refers to an object that does not exist, has an empty id or reuses an existing id, \
-nothing is changed.""",
+If any entry refers to an object that does not exist, has an empty id, reuses an existing id or \
+uses a category that is not in the size catalogue, nothing is changed.""",
     "typed": """\
 Your reply is a list of 1 to 4 typed actions, applied in order. The system computes the exact \
 coordinates: for each action it moves the object as little as possible to a position where the \
