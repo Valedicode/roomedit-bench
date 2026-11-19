@@ -70,6 +70,9 @@ MODEL_ALIASES = {"flash": "deepseek/deepseek-v4-flash-0731", "fake": "fake"}
 # OpenRouter provider tag all calls are pinned to (no fallback). Chosen from the providers that
 # serve the Flash slug with structured outputs and seed at fp8; confirm in docs/prereg.md.
 DEFAULT_PROVIDER = "deepinfra/fp8"
+# Sampling temperature for real runs (conventions.md: non-zero, so seeds give different samples).
+# Same value in every condition and for every model; pin it in docs/prereg.md.
+DEFAULT_TEMPERATURE = 0.7
 
 # (room, committed scenes s_0..s_t, model output, catalogue) -> next scene + reports
 ApplyFn = Callable[
@@ -298,7 +301,7 @@ def write_manifest(run_dir: Path, config: dict[str, Any], run_id: str) -> None:
 def run_experiment(
     client: LLMClient, tasks: list[Task], *, models: list[str], conditions: list[str],
     seeds: list[int], runs_dir: Path, run_id: str | None = None, split: str | None = None,
-    temperature: float = 0.0, apply_fn: ApplyFn = executor.execute,
+    temperature: float = DEFAULT_TEMPERATURE, apply_fn: ApplyFn = executor.execute,
     check_fn: CheckFn = checker.check, workers: int = 1,
 ) -> tuple[Path, int]:
     """Run every cell. ``workers`` > 1 runs that many cells at once (threads).
@@ -351,7 +354,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--run-id", default=None)
     p.add_argument("--backend", choices=["fake", "openrouter"], default="fake")
     p.add_argument("--cache", type=Path, default=None)
-    p.add_argument("--temperature", type=float, default=0.0)
+    p.add_argument("--temperature", type=float, default=DEFAULT_TEMPERATURE)
     p.add_argument("--provider", default=DEFAULT_PROVIDER,
                    help="OpenRouter provider tag every call is pinned to, no fallback "
                         "(openrouter backend only); 'any' leaves routing to OpenRouter")
