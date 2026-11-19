@@ -29,7 +29,9 @@
   measures what that freedom costs. Deletion is still guarded: only an explicit delete (the typed
   `delete` op or a patch's `deletes`) may remove an object.
 - A patch is all or nothing, like a typed reply: if any entry refers to an unknown id, has an
-  empty id or reuses an id, nothing is applied and every faulty entry is reported.
+  empty id, reuses an id or adds a category that is not in the task's size catalogue (exact
+  spelling, as for the typed `add`), nothing is applied and every faulty entry is reported.
+  Direct still chooses a new object's width and depth.
 - `swap(obj, anchor)` exchanges the two objects' centres; each keeps its own yaw. It removes
   nothing.
 - A typed `add` names the new object's id (`obj`) and `category`; its width and depth come from
