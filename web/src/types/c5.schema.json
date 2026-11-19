@@ -523,7 +523,8 @@
             "A",
             "A+C",
             "B0",
-            "B"
+            "B",
+            "oracle"
           ],
           "title": "Condition",
           "type": "string"

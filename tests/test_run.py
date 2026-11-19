@@ -1,10 +1,12 @@
 import hashlib
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
 from c5 import agents, run
+from c5 import checker as ck
 from c5.executor import Execution, execute
 from c5.llm import FakeModel, LLMClient
 from c5.scene import FeedbackRecord, RelationClaim, TurnLog
@@ -458,3 +460,57 @@ def test_after_the_retries_run_out_the_last_attempt_is_committed(tmp_path, task)
     )
     assert [a.kind for a in log.attempts] == ["initial", "checker_retry", "checker_retry"]
     assert log.committed == 2 and chair_of(log.scene_after) == (3.0, 2.0)
+
+
+# ---------------------------------------------------------------- oracle replays
+
+
+def test_oracle_replays_every_turn_through_the_executor(tmp_path, task):
+    run_dir, problems = run.run_oracle([task], FIXTURES, tmp_path)
+    assert problems == []
+    turns = next(iter(read_logs(run_dir).values()))
+    assert [t.condition for t in turns] == ["oracle"] * 3
+    assert all(t.committed == 0 and t.model == "oracle" for t in turns)
+    assert [type(t.attempts[0].parsed).__name__ for t in turns] == [
+        "TypedReply", "PosePatch", "TypedReply"]
+    s0, s1, s2, s3 = task.scene, *(t.scene_after for t in turns)
+
+    def holds(relation, before, after):
+        claim = RelationClaim(subject="chair_1", relation=relation, anchor="desk_1")
+        return ck.evaluate_claim(claim, task.room, before, after).status == "satisfied"
+
+    assert holds("beside", s0, s1) and holds("facing", s1, s2)
+    assert s3.objects == s1.objects  # the undo restores the scene from before turn 1
+
+
+def test_oracle_replay_rewrites_its_log(tmp_path, task):
+    run.run_oracle([task], FIXTURES, tmp_path, run_id="o")
+    run_dir, _ = run.run_oracle([task], FIXTURES, tmp_path, run_id="o")
+    assert sum(len(v) for v in read_logs(run_dir).values()) == 3
+
+
+def write_oracle(tasks_dir, turns, dialogue_id="fx_dialogue_1"):
+    (tasks_dir / "oracle").mkdir(parents=True, exist_ok=True)
+    (tasks_dir / "oracle" / f"{dialogue_id}.oracle.json").write_text(
+        json.dumps({"dialogue_id": dialogue_id, "turns": turns}))
+
+
+def test_oracle_problems_are_reported_and_fail_the_cli(tmp_path, task, capsys):
+    tasks_dir = tmp_path / "tasks"
+    tasks_dir.mkdir()
+    shutil.copy(FIXTURES / "sample.task.json", tasks_dir)
+    ghost = json.loads(GHOST)
+    write_oracle(tasks_dir, [{"turn_idx": i, "reply": ghost} for i in range(3)])
+    assert run.main(["--backend", "oracle", "--tasks-dir", str(tasks_dir),
+                     "--runs-dir", str(tmp_path / "runs")]) == 1
+    out = capsys.readouterr().out
+    assert "3 oracle turns replayed, 3 with problems" in out
+    assert "no object with id 'ghost'" in out
+
+
+def test_oracle_must_cover_every_turn(tmp_path, task):
+    write_oracle(tmp_path, [{"turn_idx": 0, "reply": json.loads(VALID["B"])}])
+    with pytest.raises(ValueError, match="one reply for each turn"):
+        run.run_oracle([task], tmp_path, tmp_path / "runs")
+    with pytest.raises(FileNotFoundError, match="no oracle for fx_dialogue_1"):
+        run.run_oracle([task], tmp_path / "nowhere", tmp_path / "runs")
