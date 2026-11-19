@@ -51,6 +51,18 @@ An object counts as **moved** if its centre shifted by **> 0.05 m** or its yaw c
 **> 5°**. Unintended changes (UCR) are moved objects that the turn did not target. Also report mean
 displacement of untargeted objects.
 
+## Structural checks (gold only)
+
+Used by the evaluator for adds, deletes, swaps and undo turns (see `gold-format.md`); the model
+never declares them.
+
+| Check | Holds when |
+|---|---|
+| `exists(a)` | a resolves to an object in the scene |
+| `absent(a)` | no object with that id is in the scene; for a new-object reference, none of that category was added |
+| `takes_place_of(a, b)` | a's centre is within **0.05 m** of b's centre in the scene before the current turn |
+| undo of turn k | the scene has the same object ids as the run's scene before turn k, and every object is within **0.05 m** and **5°** of its pose there |
+
 ## Physical validity
 
 | Check | Threshold |
