@@ -87,7 +87,7 @@ export interface TokenUsage {
 export interface Turn {
   idx: number;
   text: string;
-  type: string;
+  type: "simple" | "constraint" | "reference" | "correction" | "undo" | "add" | "delete" | "swap";
 }
 
 export interface TurnLog {
