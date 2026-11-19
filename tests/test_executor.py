@@ -18,6 +18,10 @@ ROOM = Room(id="r", width=5, depth=4, doors=[])
 CATALOGUE = {"lamp": CatalogueEntry(category="lamp", width=0.3, depth=0.3)}
 
 
+def apply_cat(scene, p):
+    return apply_patch(scene, p, CATALOGUE)
+
+
 def box(id, x, z, yaw=0.0, w=0.5, d=0.5, cat="chair"):
     return Box(id=id, category=cat, x=x, z=z, yaw_deg=yaw, width=w, depth=d)
 
@@ -43,7 +47,7 @@ S0 = scene(CHAIR, DESK)
 
 
 def test_patch_updates_only_given_fields_and_bumps_version():
-    ex = apply_patch(S0, patch(updates=[PoseUpdate(id="chair", x=3.0, z=None, yaw_deg=90)]))
+    ex = apply_cat(S0, patch(updates=[PoseUpdate(id="chair", x=3.0, z=None, yaw_deg=90)]))
     chair = ex.scene.objects[0]
     assert (chair.x, chair.z, chair.yaw_deg) == (3.0, 1.0, 90)
     assert ex.scene.objects[1] == DESK and ex.scene.version == 1 and ex.notes == []
@@ -51,18 +55,18 @@ def test_patch_updates_only_given_fields_and_bumps_version():
 
 def test_patch_may_move_unnamed_objects_freely():
     # Direct is not protected: whatever the patch says is applied, even into a collision
-    ex = apply_patch(S0, patch(updates=[PoseUpdate(id="desk", x=1.0, z=1.0, yaw_deg=None)]))
+    ex = apply_cat(S0, patch(updates=[PoseUpdate(id="desk", x=1.0, z=1.0, yaw_deg=None)]))
     assert ex.scene.objects[1].x == 1.0 and ex.notes == []
 
 
 def test_patch_adds_and_deletes():
     lamp = box("lamp", 4.0, 3.0, w=0.3, d=0.3, cat="lamp")
-    ex = apply_patch(S0, patch(adds=[lamp], deletes=["chair"]))
+    ex = apply_cat(S0, patch(adds=[lamp], deletes=["chair"]))
     assert [o.id for o in ex.scene.objects] == ["desk", "lamp"]
 
 
 def test_patch_reports_unknown_and_duplicate_ids():
-    ex = apply_patch(S0, patch(
+    ex = apply_cat(S0, patch(
         updates=[PoseUpdate(id="ghost", x=1, z=1, yaw_deg=None)],
         adds=[box("desk", 4, 3)],
         deletes=["phantom"],
@@ -74,7 +78,7 @@ def test_patch_reports_unknown_and_duplicate_ids():
 
 def test_a_patch_with_one_faulty_entry_changes_nothing():
     # like a typed reply: the valid move of the chair is not applied either
-    ex = apply_patch(S0, patch(updates=[PoseUpdate(id="chair", x=3.0, z=None, yaw_deg=None)],
+    ex = apply_cat(S0, patch(updates=[PoseUpdate(id="chair", x=3.0, z=None, yaw_deg=None)],
                                deletes=["phantom"]))
     assert ex.scene.objects == S0.objects and ex.scene.version == 1
     assert [n.failure_mode for n in ex.notes] == ["unknown_id"]
@@ -82,19 +86,19 @@ def test_a_patch_with_one_faulty_entry_changes_nothing():
 
 def test_two_adds_with_the_same_new_id_are_a_duplicate():
     lamp = box("lamp_1", 4.0, 3.0, w=0.3, d=0.3, cat="lamp")
-    ex = apply_patch(S0, patch(adds=[lamp, lamp.model_copy(update={"x": 1.0})]))
+    ex = apply_cat(S0, patch(adds=[lamp, lamp.model_copy(update={"x": 1.0})]))
     assert ex.scene.objects == S0.objects
     assert [n.failure_mode for n in ex.notes] == ["duplicate_id"]
 
 
 def test_a_patch_may_delete_what_it_adds():
     lamp = box("lamp_1", 4.0, 3.0, w=0.3, d=0.3, cat="lamp")
-    ex = apply_patch(S0, patch(adds=[lamp], deletes=["lamp_1"]))
+    ex = apply_cat(S0, patch(adds=[lamp], deletes=["lamp_1"]))
     assert ex.notes == [] and ex.scene.objects == S0.objects
 
 @pytest.mark.parametrize("bad_id", ["", "   "])
 def test_patch_refuses_an_add_with_an_empty_id(bad_id):
-    ex = apply_patch(S0, patch(adds=[box(bad_id, 4.0, 3.0)]))
+    ex = apply_cat(S0, patch(adds=[box(bad_id, 4.0, 3.0)]))
     assert ex.scene.objects == S0.objects
     assert [(n.failure_mode, n.matched_ids) for n in ex.notes] == [("invalid_id", [])]
 
@@ -193,3 +197,17 @@ def test_undo_must_stand_alone():
     ex = execute(ROOM, [S0, s1], reply(act("undo"), act("delete", "chair")), CATALOGUE)
     assert ex.scene.objects == s1.objects
     assert ex.notes[0].repair_hint == "undo must be the only action in a reply"
+
+
+@pytest.mark.parametrize("category", ["floor_lamp", "Lamp"])
+def test_a_direct_add_must_use_a_catalogue_category(category):
+    lamp = box("lamp_1", 4.0, 3.0, w=0.3, d=0.3, cat=category)
+    ex = apply_cat(S0, patch(adds=[lamp]))
+    assert ex.scene.objects == S0.objects
+    assert [(n.failure_mode, n.matched_ids) for n in ex.notes] == [("unknown_category", ["lamp_1"])]
+
+
+@pytest.mark.parametrize("category", ["floor_lamp", "Lamp"])
+def test_the_typed_add_refuses_the_same_categories(category):
+    ex = execute(ROOM, [S0], act("add", "lamp_1", category=category), CATALOGUE)
+    assert ex.scene.objects == S0.objects and ex.notes[0].failure_mode == "infeasible"
