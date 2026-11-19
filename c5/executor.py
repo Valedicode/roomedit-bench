@@ -1,8 +1,9 @@
 """Executor: apply one model output to the committed scene history.
 
 * ``PosePatch`` (Direct): applied as written. Direct is not blocked from moving objects it did not
-  name (docs/conventions.md); objects are only removed through ``deletes``. References to unknown
-  ids, adds with an empty id and adds that reuse an existing id are skipped and reported.
+  name (docs/conventions.md); objects are only removed through ``deletes``. The patch is all or
+  nothing: if any entry refers to an unknown id, has an empty id or reuses an id, the scene is
+  unchanged and every such entry is reported.
 * ``TypedReply`` (typed): its actions are solved in order with ``solver.solve``, each on the
   scene the previous ones left, keeping the relations the earlier actions declared. The reply
   is all or nothing: if any action is infeasible the scene is unchanged and that action's
@@ -53,33 +54,44 @@ def _bump(current: Scene, objects=None) -> Scene:
     return current.model_copy(update=update)
 
 
-def apply_patch(current: Scene, patch: PosePatch) -> Execution:
-    objs = {o.id: o for o in current.objects}
-    order = [o.id for o in current.objects]
+def _patch_problems(current: Scene, patch: PosePatch) -> list[FeedbackRecord]:
+    """Every entry that refers to an unknown object, reuses an id or has an empty id."""
+    existing = {o.id for o in current.objects}
+    added: set[str] = set()
     notes = []
     for u in patch.updates:
-        if u.id not in objs:
+        if u.id not in existing:
             notes.append(_note([u.id], "unknown_id", f"update: no object with id {u.id!r}"))
-            continue
+    for b in patch.adds:
+        if not b.id.strip():  # the typed add refuses this too
+            notes.append(_note([], "invalid_id", "add: a new object needs a non-empty id"))
+        elif b.id in existing or b.id in added:
+            notes.append(_note([b.id], "duplicate_id",
+                               f"add: an object with id {b.id!r} already exists"))
+        else:
+            added.add(b.id)
+    for d in patch.deletes:
+        if d not in existing and d not in added:
+            notes.append(_note([d], "unknown_id", f"delete: no object with id {d!r}"))
+    return notes
+
+
+def apply_patch(current: Scene, patch: PosePatch) -> Execution:
+    """Apply the whole patch, or nothing if any entry is faulty (like a typed reply)."""
+    if notes := _patch_problems(current, patch):
+        return Execution(_bump(current), notes)
+    objs = {o.id: o for o in current.objects}
+    order = [o.id for o in current.objects]
+    for u in patch.updates:
         changes = {k: v for k, v in (("x", u.x), ("z", u.z), ("yaw_deg", u.yaw_deg))
                    if v is not None}
         objs[u.id] = objs[u.id].model_copy(update=changes)
     for b in patch.adds:
-        if not b.id.strip():  # the typed add refuses this too
-            notes.append(_note([], "invalid_id", "add: a new object needs a non-empty id"))
-            continue
-        if b.id in objs:
-            notes.append(_note([b.id], "duplicate_id",
-                               f"add: an object with id {b.id!r} already exists"))
-            continue
         objs[b.id] = b
         order.append(b.id)
     for d in patch.deletes:
-        if d not in objs:
-            notes.append(_note([d], "unknown_id", f"delete: no object with id {d!r}"))
-            continue
         del objs[d]
-    return Execution(_bump(current, [objs[i] for i in order if i in objs]), notes)
+    return Execution(_bump(current, [objs[i] for i in order if i in objs]))
 
 
 def undo(history: Sequence[Scene]) -> Execution:
