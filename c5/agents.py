@@ -101,7 +101,9 @@ the relation names above. The subject is the object you moved or added. Intent i
 it is checked against your coordinates. Leave intent empty only when the instruction asks for no \
 spatial relation, for example a pure delete.
 - To undo the previous change, use the earlier turns below: set the objects it moved back to \
-their "before" poses, delete the objects it added, and add back the objects it deleted.""",
+their "before" poses, delete the objects it added, and add back the objects it deleted.
+If any entry refers to an object that does not exist, has an empty id or reuses an existing id, \
+nothing is changed.""",
     "typed": """\
 Your reply is a list of 1 to 4 typed actions, applied in order. The system computes the exact \
 coordinates: for each action it moves the object as little as possible to a position where the \
