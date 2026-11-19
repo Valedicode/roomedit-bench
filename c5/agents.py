@@ -115,14 +115,13 @@ still hold. If any action cannot be carried out, nothing is changed.
 or a wall name).
 - amount: metres for nudge, degrees for rotate without a relation. Otherwise null.
 Fields an action does not use must be null. undo must be the only action in its reply.
-When one object should both turn and move, list the turn first: a turn happens in place, so a \
-turn listed after a move may no longer fit.
 
 How each operation is used
 - move: place obj so that the relation to anchor holds. For against_wall, the anchor may be a \
 wall name or null.
-- rotate: turn obj in place, either to face anchor (relation facing) or by amount degrees \
-(relation null; positive turns from south towards east).
+- rotate: turn obj, either to face anchor (relation facing) or by amount degrees (relation \
+null; positive turns from south towards east). It turns in place when it fits there; otherwise \
+it moves as little as possible to where it can turn.
 - nudge: move obj a short way away_from or toward anchor; amount is the distance in metres (at \
 least 0.10 is applied).
 - add: place a new object of the given category; give a relation and anchor to say where, or \
