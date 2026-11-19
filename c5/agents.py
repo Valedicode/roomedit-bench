@@ -1,8 +1,7 @@
 """Condition prompts: the only place prompt wording lives.
 
-Wording: drafted by Claude, reviewed and accepted by Kevin on 2026-11-17 (logged in
-docs/ai-log.md). Further changes are Kevin's (CLAUDE.md, individual-contribution boundary).
-``DRAFT_BLOCKS`` lists any block that holds placeholder text again; it is empty now.
+The wording below is final (2026-11-17). ``DRAFT_BLOCKS`` lists any block that holds
+placeholder text again; it is empty now.
 
 Parity (hard rule 1). A prompt is built from:
 
