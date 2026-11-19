@@ -10,7 +10,7 @@ is its local +z. A local offset (lx, lz) maps to the world as
 
 so the front vector is (sin t, cos t). Degrees become radians only in ``yaw_rad``.
 
-ASSUMPTION (see scene.py): the room spans x in [0, width], z in [0, depth].
+The room spans x in [0, width], z in [0, depth] (docs/conventions.md).
 """
 
 from __future__ import annotations
