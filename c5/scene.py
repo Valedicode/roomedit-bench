@@ -24,7 +24,8 @@ class _Model(BaseModel):
 
 
 Wall = Literal["north", "south", "east", "west"]
-Condition = Literal["A", "A+C", "B0", "B"]
+# "oracle" marks replays of a dialogue's reference replies (realisability check), never a model.
+Condition = Literal["A", "A+C", "B0", "B", "oracle"]
 Op = Literal["move", "rotate", "add", "delete", "swap", "undo", "nudge"]
 Status = Literal["satisfied", "unsatisfied", "unknown"]
 # Closed vocabulary from docs/relations.md.
@@ -201,6 +202,19 @@ class Dialogue(_Model):
     room_id: str
     split: str
     turns: list[Turn]
+
+
+class OracleTurn(_Model):
+    turn_idx: int
+    reply: TypedReply | PosePatch
+
+
+class OracleDialogue(_Model):
+    """One valid reply per turn, used only to check that a dialogue's gold can be satisfied
+    (docs/gold-format.md, section 7). It is not gold, and experiment runs never read it."""
+
+    dialogue_id: str
+    turns: list[OracleTurn]
 
 
 # Models that are exported to JSON Schema / TypeScript for the web viewer.

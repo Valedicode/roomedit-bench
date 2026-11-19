@@ -18,6 +18,10 @@ warnings never cause a retry.
 Retry policy (hard rule 5): one schema-repair retry in all four conditions; up to two checker
 retries only in A+C and B.
 
+Oracle replays (``--backend oracle``): each dialogue's reference replies from
+``<tasks-dir>/oracle/`` go through the same executor and checker, without a model, so the
+evaluator can confirm the gold is satisfiable (docs/gold-format.md, section 7).
+
 Commit rule: the turn's scene is the edit of the last schema-valid attempt, even if the checker
 still reports problems once the retries are used up. A later attempt with invalid JSON does not
 discard it, since that case only arises after a checker retry and would otherwise leave A+C and
@@ -53,6 +57,7 @@ from c5.scene import (
     CatalogueEntry,
     Dialogue,
     FeedbackRecord,
+    OracleDialogue,
     PosePatch,
     RelationClaim,
     Room,
@@ -337,6 +342,70 @@ def run_experiment(
     return run_dir, executed
 
 
+# ------------------------------------------------------------------------- oracle replays
+
+ORACLE_DIR = "oracle"  # under the tasks directory: <tasks>/oracle/<dialogue_id>.oracle.json
+
+
+def load_oracle(tasks_dir: Path, task: Task) -> OracleDialogue:
+    path = tasks_dir / ORACLE_DIR / f"{task.dialogue.id}.oracle.json"
+    if not path.exists():
+        raise FileNotFoundError(f"no oracle for {task.dialogue.id}: expected {path}")
+    oracle = OracleDialogue.model_validate_json(path.read_text("utf-8"))
+    turns = [t.idx for t in task.dialogue.turns]
+    if oracle.dialogue_id != task.dialogue.id or [t.turn_idx for t in oracle.turns] != turns:
+        raise ValueError(f"{path}: needs one reply for each turn of {task.dialogue.id}, "
+                         f"turn_idx {turns} in order")
+    return oracle
+
+
+def run_oracle(
+    tasks: list[Task], tasks_dir: Path, runs_dir: Path, run_id: str | None = None,
+    apply_fn: ApplyFn = executor.execute, check_fn: CheckFn = checker.check,
+) -> tuple[Path, list[str]]:
+    """Replay every dialogue's oracle replies through the real executor; no model is called.
+
+    Writes ordinary turn logs (condition "oracle") for evaluate.py, which must find every goal
+    met (docs/gold-format.md, section 7). Returns the run directory and the problems the
+    executor and checker already report, as an early hint; the verdict is the evaluator's.
+    Replays are deterministic and cheap, so each one rewrites its log from scratch.
+    """
+    config = {"oracle": True, "dialogues": [t.dialogue.id for t in tasks]}
+    run_id = run_id or "oracle-" + hashlib.sha256(
+        json.dumps(config, sort_keys=True).encode()).hexdigest()[:8]
+    run_dir = runs_dir / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    write_manifest(run_dir, config, run_id)
+    problems: list[str] = []
+    for task in tasks:
+        oracle = load_oracle(tasks_dir, task)
+        path = run_dir / f"{cell_id('oracle', 'oracle', 0, task.dialogue.id)}.jsonl"
+        path.unlink(missing_ok=True)
+        scenes = [task.scene]
+        claims: list[RelationClaim] = []
+        catalogue = {e.category: e for e in task.catalogue}
+        for ot in oracle.turns:
+            ex = apply_fn(task.room, scenes, ot.reply, catalogue)
+            feedback = ex.notes + check_fn(task.room, scenes[-1], ex.scene, ot.reply, claims)
+            append_log(path, TurnLog(
+                dialogue_id=task.dialogue.id, turn_idx=ot.turn_idx, condition="oracle",
+                model="oracle", seed=0, committed=0, scene_after=ex.scene,
+                attempts=[Attempt(
+                    kind="initial", raw=ot.reply.model_dump_json(), parsed=ot.reply,
+                    schema_valid=True, feedback=feedback, tokens=TokenUsage(), cost=0.0,
+                    latency=0.0,
+                )],
+                tokens=TokenUsage(), cost=0.0, latency=0.0,
+            ))
+            scenes.append(ex.scene)
+            claims += checker.claims_of(ot.reply)
+            failed = [f for f in feedback if f.status == "unsatisfied"]
+            if failed:
+                problems.append(f"{task.dialogue.id} turn {ot.turn_idx}: " + "; ".join(
+                    f"[{f.source}] {f.repair_hint or f.failure_mode}" for f in failed))
+    return run_dir, problems
+
+
 # ------------------------------------------------------------------------- CLI
 
 
@@ -349,7 +418,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tasks-dir", type=Path, default=Path("tests/fixtures"))
     p.add_argument("--runs-dir", type=Path, default=Path("runs"))
     p.add_argument("--run-id", default=None)
-    p.add_argument("--backend", choices=["fake", "openrouter"], default="fake")
+    p.add_argument("--backend", choices=["fake", "openrouter", "oracle"], default="fake",
+                   help="oracle: replay <tasks-dir>/oracle/*.oracle.json, no model is called")
     p.add_argument("--cache", type=Path, default=None)
     p.add_argument("--temperature", type=float, default=0.0)
     p.add_argument("--provider", default=DEFAULT_PROVIDER,
@@ -358,6 +428,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--workers", type=int, default=1,
                    help="cells to run at once; does not change the logs")
     args = p.parse_args(argv)
+
+    if args.backend == "oracle":
+        tasks = load_tasks(args.tasks_dir, args.split)
+        if not tasks:
+            print(f"no tasks for split {args.split!r} in {args.tasks_dir}", file=sys.stderr)
+            return 1
+        run_dir, problems = run_oracle(tasks, args.tasks_dir, args.runs_dir, args.run_id)
+        turns = sum(len(t.dialogue.turns) for t in tasks)
+        print(f"{run_dir}: {turns} oracle turns replayed, {len(problems)} with problems")
+        for line in problems:
+            print("  " + line)
+        return 1 if problems else 0
 
     if args.backend == "openrouter":
         from dotenv import load_dotenv

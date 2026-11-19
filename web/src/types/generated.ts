@@ -93,7 +93,7 @@ export interface Turn {
 export interface TurnLog {
   dialogue_id: string;
   turn_idx: number;
-  condition: "A" | "A+C" | "B0" | "B";
+  condition: "A" | "A+C" | "B0" | "B" | "oracle";
   model: string;
   seed: number;
   attempts: Attempt[];
