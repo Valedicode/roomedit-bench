@@ -43,6 +43,12 @@ Relation = Literal[
 # FeedbackRecord sources from docs/conventions.md.
 FeedbackSource = Literal["collision", "bounds", "door_path", "intent", "monotonicity"]
 AttemptKind = Literal["initial", "schema_repair", "checker_retry"]
+# One main type per dialogue turn (docs/gold-format.md, authoring rule 7). When several apply,
+# the first in this order wins: undo > correction > reference > constraint > add, delete, swap
+# > simple.
+TurnType = Literal[
+    "simple", "constraint", "reference", "correction", "undo", "add", "delete", "swap"
+]
 
 
 class Door(_Model):
@@ -191,7 +197,7 @@ class TurnLog(_Model):
 class Turn(_Model):
     idx: int
     text: str
-    type: str
+    type: TurnType
 
 
 class Dialogue(_Model):

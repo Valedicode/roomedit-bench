@@ -173,3 +173,9 @@ def test_attempt_parses_patches_and_replies_apart():
             f'{{"kind":"initial","raw":"","parsed":{raw},"schema_valid":true,"feedback":[],'
             f'"tokens":{{"prompt":0,"completion":0}},"cost":0,"latency":0}}')
         assert isinstance(a.parsed, cls)
+
+
+@pytest.mark.parametrize("bad", ["corrections", "Correction", "move", ""])
+def test_turn_types_are_a_closed_list(bad):
+    with pytest.raises(ValidationError):
+        Turn(idx=0, text="x", type=bad)

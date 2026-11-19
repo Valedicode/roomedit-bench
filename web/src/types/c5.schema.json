@@ -474,6 +474,16 @@
           "type": "string"
         },
         "type": {
+          "enum": [
+            "simple",
+            "constraint",
+            "reference",
+            "correction",
+            "undo",
+            "add",
+            "delete",
+            "swap"
+          ],
           "title": "Type",
           "type": "string"
         }
