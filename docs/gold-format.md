@@ -1,7 +1,7 @@
 # Gold format
 
-Drafted by Claude on 2026-11-18, reviewed and accepted by Kevin on 2026-11-19. Thresholds come
-only from `relations.md`, which also defines the structural checks in section 4.
+Thresholds come only from `relations.md`, which also defines the structural checks in
+section 4.
 
 ## 1. Files
 
@@ -11,7 +11,7 @@ tasks/gold/gold_<dialogue_id>.json     gold constraints (read ONLY by evaluate.p
 tasks/oracle/<dialogue_id>.oracle.json reference typed replies, for the realisability check only
 ```
 
-- The deny rules in `.claude/settings.json` (`**/tasks/**/gold*`) cover both the `gold/` folder
+- The repository's read-deny rule for gold (`**/tasks/**/gold*`) covers both the `gold/` folder
   and file names starting with `gold`.
 - The task file never contains gold (`Dialogue` has no gold field and `Task` forbids extra
   fields), so the runner cannot see it even by accident.
