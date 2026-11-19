@@ -17,6 +17,12 @@ warnings never cause a retry.
 
 Retry policy (hard rule 5): one schema-repair retry in all four conditions; up to two checker
 retries only in A+C and B.
+
+Commit rule: the turn's scene is the edit of the last schema-valid attempt, even if the checker
+still reports problems once the retries are used up. A later attempt with invalid JSON does not
+discard it, since that case only arises after a checker retry and would otherwise leave A+C and
+B worse off than A and B0 for the same first reply. With no valid attempt the turn is a no-op.
+``TurnLog.committed`` records which attempt was committed.
 """
 
 from __future__ import annotations
@@ -122,6 +128,7 @@ def run_turn(
     catalogue = {e.category: e for e in task.catalogue}
     kind: AttemptKind = "initial"
     scene_after, parsed = scene, None
+    committed: int | None = None  # index of the last schema-valid attempt
 
     while True:
         res = client.call(model, messages, schema, temperature, seed)
@@ -144,9 +151,12 @@ def run_turn(
                 cost=res.cost, latency=res.latency,
             )
         )
+        if parsed is not None:
+            committed = len(attempts) - 1  # scene_after already holds its edit
         if parsed is None:
             if schema_repairs >= 1:
-                scene_after = scene.model_copy(update={"version": scene.version + 1})  # no-op
+                if committed is None:  # no valid attempt at all: the turn is a no-op
+                    scene_after = scene.model_copy(update={"version": scene.version + 1})
                 break
             schema_repairs += 1
             kind = "schema_repair"
@@ -169,7 +179,7 @@ def run_turn(
 
     return TurnLog(
         dialogue_id=task.dialogue.id, turn_idx=turn_idx, condition=condition, model=model,
-        seed=seed, attempts=attempts, scene_after=scene_after,
+        seed=seed, attempts=attempts, committed=committed, scene_after=scene_after,
         tokens=TokenUsage(
             prompt=sum(a.tokens.prompt for a in attempts),
             completion=sum(a.tokens.completion for a in attempts),
@@ -212,8 +222,10 @@ def append_log(path: Path, log: TurnLog) -> None:
 
 
 def committed_claims(log: TurnLog) -> list[RelationClaim]:
-    """Claims declared by the attempt that was committed for a turn (the last one)."""
-    parsed = log.attempts[-1].parsed if log.attempts else None
+    """Claims declared by the attempt that was committed for a turn (none for a no-op)."""
+    if log.committed is None:
+        return []
+    parsed = log.attempts[log.committed].parsed
     return checker.claims_of(parsed) if parsed is not None else []
 
 

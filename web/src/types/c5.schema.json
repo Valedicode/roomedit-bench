@@ -496,6 +496,18 @@
           "title": "Attempts",
           "type": "array"
         },
+        "committed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Index of the attempt whose edit became scene_after (the last schema-valid one), or null when no attempt was valid and the turn is a no-op.",
+          "title": "Committed"
+        },
         "condition": {
           "enum": [
             "A",
@@ -544,6 +556,7 @@
         "model",
         "seed",
         "attempts",
+        "committed",
         "scene_after",
         "tokens",
         "cost",

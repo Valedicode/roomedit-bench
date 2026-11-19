@@ -49,6 +49,12 @@
   the exact id is not required (gold should identify an added object by category and turn).
 - Monotonicity (breaking an earlier declared intent) is a warning only and never triggers a
   retry by itself.
+- Commit rule: a turn's scene is the edit of its last schema-valid attempt. When the checker
+  retries run out, that is the last attempt, even if it still fails checks (no "best attempt"
+  selection). Invalid JSON after a valid attempt does not discard it: that case only occurs
+  after a checker retry, and discarding would leave A+C and B worse off than A and B0 for the
+  same first reply. With no valid attempt the turn is a no-op. The log records the committed
+  attempt.
 - Runs use a non-zero temperature, and the pilot checks that different seeds give different
   outputs.
 - `FeedbackRecord.source` is one of `collision`, `bounds`, `door_path`, `intent`, `monotonicity`.

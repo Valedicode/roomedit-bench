@@ -97,6 +97,8 @@ export interface TurnLog {
   model: string;
   seed: number;
   attempts: Attempt[];
+  /** Index of the attempt whose edit became scene_after (the last schema-valid one), or null when no attempt was valid and the turn is a no-op. */
+  committed: number | null;
   scene_after: Scene;
   tokens: TokenUsage;
   cost: number;

@@ -92,8 +92,8 @@ def test_feedback_and_turnlog_roundtrip():
     )
     log = TurnLog(
         dialogue_id="d1", turn_idx=0, condition="B", model="fake", seed=1, attempts=[attempt],
-        scene_after=make_scene(), tokens=TokenUsage(prompt=10, completion=5), cost=0.001,
-        latency=0.2,
+        committed=0, scene_after=make_scene(), tokens=TokenUsage(prompt=10, completion=5),
+        cost=0.001, latency=0.2,
     )
     roundtrip(log)
     again = TurnLog.model_validate_json(log.model_dump_json())
