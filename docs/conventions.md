@@ -51,6 +51,11 @@
   its reply.
 - A new object needs a non-empty id in both arms; the prompt asks for `<category>_<number>`, but
   the exact id is not required (gold should identify an added object by category and turn).
+- Numerical tolerance: a value within 1e-9 (metres or degrees) of a threshold counts as exactly
+  on it, so inclusive thresholds (≤, ≥) pass there and strict ones (<, >) fail there; a
+  direction shorter than 1e-9 m is undefined (e.g. `facing` between coincident centres). The
+  checker and the evaluator follow the same rule, and `tests/test_agreement.py` checks that
+  their verdicts match on random scenes.
 - Monotonicity (breaking an earlier declared intent) is a warning only and never triggers a
   retry by itself.
 - Commit rule: a turn's scene is the edit of its last schema-valid attempt. When the checker
