@@ -1,0 +1,15 @@
+{
+  "dialogue_id": "office_07",
+  "turns": [
+    {"turn_idx": 0, "reply": {"actions": [
+      {"op": "add", "obj": "lamp_1", "category": "lamp", "relation": "near", "anchor": "desk_1", "amount": null}]}},
+    {"turn_idx": 1, "reply": {"actions": [
+      {"op": "move", "obj": "chair_1", "category": null, "relation": "against_wall", "anchor": "west", "amount": null}]}},
+    {"turn_idx": 2, "reply": {"actions": [
+      {"op": "nudge", "obj": "chair_1", "category": null, "relation": "away_from", "anchor": "desk_1", "amount": 0.3}]}},
+    {"turn_idx": 3, "reply": {"actions": [
+      {"op": "swap", "obj": "sofa_1", "category": null, "relation": null, "anchor": "armchair_1", "amount": null}]}},
+    {"turn_idx": 4, "reply": {"actions": [
+      {"op": "delete", "obj": "plant_1", "category": null, "relation": null, "anchor": null, "amount": null}]}}
+  ]
+}

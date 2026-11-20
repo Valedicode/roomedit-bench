@@ -1,6 +1,7 @@
-"""Evaluator: gold models, gold checks, relations and physical validity.
+"""Evaluator: gold models, gold checks, oracle drafts, relations and physical validity.
 
     uv run python -m c5.evaluate check-gold [--tasks-dir tasks]
+    uv run python -m c5.evaluate draft-oracle [--tasks-dir tasks] [--force]
 
 Only this module reads gold (``<tasks>/gold/gold_<dialogue_id>.json``, hard rule 2). It
 implements every relation, structural check and physical-validity test itself from
@@ -27,12 +28,18 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationErr
 from scipy import ndimage
 
 from c5.scene import (
+    MAX_TYPED_ACTIONS,
     Box,
     Door,
+    OracleDialogue,
+    OracleTurn,
+    PosePatch,
     Relation,
     Room,
     Scene,
     Task,
+    TypedAction,
+    TypedReply,
 )
 
 # ------------------------------------------------------------------ thresholds (relations.md)
@@ -615,6 +622,151 @@ def check_gold_dir(tasks_dir: Path) -> tuple[int, list[str]]:
     return len(paths), problems
 
 
+# ------------------------------------------------------------------ draft-oracle (section 7)
+
+
+def _action(
+    op: str, obj: str | None = None, category: str | None = None, relation: str | None = None,
+    anchor: str | None = None, amount: float | None = None,
+) -> TypedAction:
+    return TypedAction.model_validate({
+        "op": op, "obj": obj, "category": category, "relation": relation, "anchor": anchor,
+        "amount": amount,
+    })
+
+
+def _draft_turn(
+    g: GoldTurn, taken: set[str], named: dict[str, str], notes: list[str]
+) -> list[TypedAction]:
+    """One obvious typed action per edit constraint, using the mapping table of section 7."""
+    t = g.turn_idx
+    edits = [c for c in g.constraints if c.kind == "edit"]
+
+    def new_here(ref: str | None) -> bool:
+        new = parse_new_ref(ref)
+        return new is not None and new[1] == t
+
+    first_relation: dict[str, Constraint] = {}
+    for c in edits:
+        if new_here(c.subject) and c.predicate not in STRUCTURAL:
+            first_relation.setdefault(c.subject, c)
+    used: set[str] = set()
+    actions: list[TypedAction] = []
+
+    def name(ref: str | None) -> str | None:
+        return named.get(ref) if parse_new_ref(ref) else ref  # type: ignore[arg-type]
+
+    def add(ref: str) -> None:
+        if ref in named:
+            return
+        cat = parse_new_ref(ref)[0]  # type: ignore[index]
+        n = 1
+        while f"{cat}_{n}" in taken:
+            n += 1
+        named[ref] = f"{cat}_{n}"
+        taken.add(named[ref])
+        rel = first_relation.get(ref)
+        if rel is not None:
+            used.add(rel.id)
+            if new_here(rel.anchor):
+                add(rel.anchor)  # type: ignore[arg-type]
+        actions.append(_action(
+            "add", obj=named[ref], category=cat, relation=rel.predicate if rel else None,
+            anchor=name(rel.anchor) if rel else None,
+        ))
+
+    swapped: set[frozenset[str]] = set()
+    for c in edits:
+        if c.predicate == "absent" and new_here(c.subject):
+            continue  # nothing of that category may be added: no action
+        for ref in (c.subject, c.anchor):
+            if c.predicate != "absent" and new_here(ref):
+                add(ref)  # type: ignore[arg-type]
+        if c.id in used or c.predicate == "exists":
+            continue
+        a, b = name(c.subject), name(c.anchor)
+        if a is None or (c.anchor is not None and b is None):
+            notes.append(f"turn {t}, {c.id}: no drafted add names its object; write it by hand")
+            continue
+        if c.predicate == "absent":
+            actions.append(_action("delete", obj=a))
+        elif c.predicate == "takes_place_of":
+            if frozenset((a, b)) not in swapped:  # one swap covers both directions
+                swapped.add(frozenset((a, b)))  # type: ignore[arg-type]
+                actions.append(_action("swap", obj=a, anchor=b))
+        elif c.predicate in RELATIVE:
+            amount = DELTA_M if c.delta is None else c.delta
+            actions.append(_action("nudge", obj=a, relation=c.predicate, anchor=b, amount=amount))
+        elif c.predicate == "facing":
+            actions.append(_action("rotate", obj=a, relation="facing", anchor=b))
+        else:
+            actions.append(_action("move", obj=a, relation=c.predicate, anchor=b))
+    return actions
+
+
+def draft_oracle(task: Task, gold: GoldDialogue) -> tuple[OracleDialogue, list[str]]:
+    """A draft oracle (typed replies) from gold, plus notes on turns to write by hand."""
+    taken = {o.id for o in task.scene.objects}
+    named: dict[str, str] = {}  # "+<category>@<turn>" -> id given to its drafted add
+    notes: list[str] = []
+    turns: list[OracleTurn] = []
+    for g in gold.turns:
+        reply: TypedReply | PosePatch
+        if g.undoes is not None:
+            reply = TypedReply(actions=[_action("undo")])  # undo must be the only action
+            if any(c.kind == "edit" for c in g.constraints):
+                notes.append(f"turn {g.turn_idx}: undo turn with edit constraints; only the "
+                             "undo was drafted, check it by hand")
+        else:
+            actions = _draft_turn(g, taken, named, notes)
+            if not actions:
+                notes.append(f"turn {g.turn_idx}: nothing to draft; left as an empty pose "
+                             "patch (no-op), write it by hand")
+                reply = PosePatch(updates=[], adds=[], deletes=[], intent=[])
+            else:
+                if len(actions) > MAX_TYPED_ACTIONS:
+                    notes.append(f"turn {g.turn_idx}: {len(actions)} actions drafted, kept the "
+                                 f"first {MAX_TYPED_ACTIONS}; write it by hand")
+                reply = TypedReply(actions=actions[:MAX_TYPED_ACTIONS])
+        turns.append(OracleTurn(turn_idx=g.turn_idx, reply=reply))
+    return OracleDialogue(dialogue_id=task.dialogue.id, turns=turns), notes
+
+
+def draft_oracle_dir(tasks_dir: Path, force: bool = False) -> tuple[list[str], list[str]]:
+    """Write drafts for every task whose gold passes check-gold. Returns (messages, problems)."""
+    messages: list[str] = []
+    problems: list[str] = []
+    for path in sorted(tasks_dir.glob("*.task.json")):
+        try:
+            task = Task.model_validate_json(path.read_text("utf-8"))
+        except ValidationError as e:
+            problems += [f"{path}: {m}" for m in _errors(e)]
+            continue
+        gp = gold_path(tasks_dir, task.dialogue.id)
+        out = tasks_dir / ORACLE_DIR / f"{task.dialogue.id}.oracle.json"
+        if out.exists() and not force:
+            messages.append(f"{out}: exists, left unchanged (--force overwrites)")
+            continue
+        if not gp.exists():
+            problems.append(f"{gp}: missing (needed by {path.name})")
+            continue
+        try:
+            gold = GoldDialogue.model_validate_json(gp.read_text("utf-8"))
+        except ValidationError as e:
+            problems += [f"{gp}: {m}" for m in _errors(e)]
+            continue
+        if found := check_gold(task, gold):
+            problems += [f"{gp}: {m}" for m in found]
+            problems.append(f"{out}: not drafted, fix the gold first")
+            continue
+        oracle, notes = draft_oracle(task, gold)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(oracle.model_dump_json(indent=2) + "\n", "utf-8", newline="\n")
+        messages.append(f"{out}: written")
+        messages += [f"  {task.dialogue.id} {n}" for n in notes]
+    return messages, problems
+
+
 # ------------------------------------------------------------------ CLI
 
 
@@ -629,13 +781,25 @@ def _check_gold_cmd(tasks_dir: Path) -> int:
     return 1 if problems else 0
 
 
+def _draft_oracle_cmd(tasks_dir: Path, force: bool) -> int:
+    messages, problems = draft_oracle_dir(tasks_dir, force)
+    for m in messages + problems:
+        print(m)
+    return 1 if problems else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="c5.evaluate", description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="command", required=True)
     cg = sub.add_parser("check-gold", help="validate every gold file against its task")
     cg.add_argument("--tasks-dir", type=Path, default=Path("tasks"))
+    do = sub.add_parser("draft-oracle", help="write draft oracle replies from the gold")
+    do.add_argument("--tasks-dir", type=Path, default=Path("tasks"))
+    do.add_argument("--force", action="store_true", help="overwrite existing oracle files")
     args = p.parse_args(argv)
-    return _check_gold_cmd(args.tasks_dir)
+    if args.command == "check-gold":
+        return _check_gold_cmd(args.tasks_dir)
+    return _draft_oracle_cmd(args.tasks_dir, args.force)
 
 
 if __name__ == "__main__":

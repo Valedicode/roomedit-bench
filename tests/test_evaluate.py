@@ -1,5 +1,5 @@
 """Evaluator tests. Expected verdicts are worked out by hand and kept as golden files in
-tests/fixtures/gold/ (relations, physical validity, gold checks).
+tests/fixtures/gold/ (relations, physical validity, gold checks, oracle drafts).
 """
 
 import ast
@@ -18,9 +18,12 @@ from pydantic import ValidationError
 from c5 import evaluate as ev
 from c5.scene import (
     Box,
+    OracleDialogue,
+    PosePatch,
     Room,
     Scene,
     Task,
+    TypedReply,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -401,3 +404,87 @@ def test_check_gold_reports_every_problem_at_once():
     gold["turns"][2]["undoes"] = 2
     found = ev.check_gold(Task.model_validate(task), ev.GoldDialogue.model_validate(gold))
     assert len(found) == 4  # bad category, wall anchor, undoes not earlier, undoes on correction
+
+
+# ------------------------------------------------------------------ draft-oracle
+
+
+def test_draft_oracle_follows_the_mapping_table(tmp_path, capsys):
+    tdir = copy_office(tmp_path)
+    assert ev.main(["draft-oracle", "--tasks-dir", str(tdir)]) == 0
+    written = tdir / "oracle" / "office_07.oracle.json"
+    assert "office_07.oracle.json: written" in capsys.readouterr().out
+    assert load(written) == load(OFFICE / "expected_office_07.oracle.json")
+    OracleDialogue.model_validate_json(written.read_text("utf-8"))
+
+
+def test_draft_oracle_never_overwrites_without_force(tmp_path, capsys):
+    tdir = copy_office(tmp_path)
+    out = tdir / "oracle" / "office_07.oracle.json"
+    out.parent.mkdir()
+    out.write_text("hand-written", "utf-8")
+    assert ev.main(["draft-oracle", "--tasks-dir", str(tdir)]) == 0
+    assert out.read_text("utf-8") == "hand-written"
+    assert "exists, left unchanged (--force overwrites)" in capsys.readouterr().out
+    assert ev.main(["draft-oracle", "--tasks-dir", str(tdir), "--force"]) == 0
+    assert load(out) == load(OFFICE / "expected_office_07.oracle.json")
+
+
+def test_draft_oracle_skips_gold_that_fails_check_gold(tmp_path, capsys):
+    tdir = copy_office(tmp_path)
+    gold_file = tdir / "gold" / "gold_office_07.json"
+    gold = load(gold_file)
+    c_(gold, 1, 0)["subject"] = "chair_9"
+    gold_file.write_text(json.dumps(gold), "utf-8")
+    assert ev.main(["draft-oracle", "--tasks-dir", str(tdir)]) == 1
+    assert "not drafted, fix the gold first" in capsys.readouterr().out
+    assert not (tdir / "oracle").exists()
+
+
+def test_draft_oracle_for_the_fixture_dialogue():
+    task = Task.model_validate(load(FIXTURES / "sample.task.json"))
+    oracle, notes = ev.draft_oracle(task, ev.load_gold(FIXTURES, "fx_dialogue_1"))
+    acts = [[(a.op, a.obj, a.relation, a.anchor) for a in t.reply.actions] for t in oracle.turns]
+    assert acts == [[("move", "chair_1", "beside", "desk_1")],
+                    [("rotate", "chair_1", "facing", "desk_1")],
+                    [("undo", None, None, None)]]
+    assert notes == []
+
+
+def test_draft_oracle_names_new_objects_and_handles_odd_turns():
+    task = Task.model_validate(load(OFFICE / "office_07.task.json"))
+    task.scene.objects.append(obj("lamp_1", 3.0, 3.0, w=0.3, d=0.3))
+    gold = ev.GoldDialogue.model_validate({"dialogue_id": "office_07", "turns": [
+        {"turn_idx": 0, "targets": ["+lamp@0"], "constraints": [
+            {"id": "c1", "kind": "edit", "predicate": "exists", "subject": "+lamp@0"},
+            {"id": "c2", "kind": "edit", "predicate": "near", "subject": "+lamp@0",
+             "anchor": "desk_1"}]},
+        {"turn_idx": 1, "targets": ["chair_1"], "constraints": [
+            {"id": "c3", "kind": "forbid", "predicate": "in_front_of", "subject": "chair_1",
+             "anchor": "desk_1"}]},
+        {"turn_idx": 2, "targets": ["+lamp@0"], "constraints": [
+            {"id": "c4", "kind": "edit", "predicate": "toward", "subject": "+lamp@0",
+             "anchor": "desk_1"}]},
+        {"turn_idx": 3, "targets": ["+chair@3", "chair_1"], "constraints": [
+            {"id": "c5", "kind": "edit", "predicate": "beside", "subject": "chair_1",
+             "anchor": "+chair@3"},
+            {"id": "c6", "kind": "edit", "predicate": "exists", "subject": "+chair@3"}]},
+        {"turn_idx": 4, "targets": ["+lamp@0"], "constraints": [
+            {"id": "c7", "kind": "edit", "predicate": "absent", "subject": "+lamp@0"},
+            {"id": "c8", "kind": "edit", "predicate": "absent", "subject": "+lamp@4"}]},
+    ]})
+    oracle, notes = ev.draft_oracle(task, gold)
+    replies = [t.reply for t in oracle.turns]
+    acts = [[(a.op, a.obj, a.category, a.relation, a.anchor, a.amount) for a in r.actions]
+            if isinstance(r, TypedReply) else "patch" for r in replies]
+    assert acts == [
+        [("add", "lamp_2", "lamp", "near", "desk_1", None)],  # lamp_1 is taken
+        "patch",  # a forbid alone asks for nothing
+        [("nudge", "lamp_2", None, "toward", "desk_1", 0.1)],  # no delta: the 0.10 m default
+        [("add", "chair_2", "chair", None, None, None),  # chair_1 is taken
+         ("move", "chair_1", None, "beside", "chair_2", None)],
+        [("delete", "lamp_2", None, None, None, None)],  # "+lamp@4" absent: nothing to add
+    ]
+    assert replies[1] == PosePatch(updates=[], adds=[], deletes=[], intent=[])
+    assert notes == ["turn 1: nothing to draft; left as an empty pose patch (no-op), "
+                     "write it by hand"]
