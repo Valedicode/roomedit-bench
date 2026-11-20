@@ -9,9 +9,9 @@ Parity: a typed reply (each of its actions) and a pose patch are both turned int
 claim. A reply's claims are all judged on the final scene.
 
 Implementation choices not fixed by the docs (kept small, easy to change):
-* ``EPS`` (1e-9 m or degrees) absorbs floating-point noise at the inclusive thresholds (≤, ≥)
-  and at the collision and bounds limits, in favour of passing. Strict ``near`` (< 0.50 m) has
-  no EPS.
+* ``EPS`` (1e-9 m or degrees): a value within EPS of a threshold counts as exactly on it, so
+  inclusive comparisons (≤, ≥) pass there and strict ones (<, >) fail there
+  (docs/conventions.md, numerical tolerance). Directions shorter than EPS are undefined.
 * A wall counts as an anchor without a front: ``beside`` against a wall reduces to ``near``, and
   the directional relations are ``unknown`` for walls, as for frontless categories.
 * "b's centre" for a wall anchor is the midpoint of that wall.
@@ -143,7 +143,7 @@ def door_blocked(room: Room, objects: list[Box], door: Door) -> bool | None:
 
 def _angle_deg(u: np.ndarray, v: np.ndarray) -> float:
     nu, nv = float(np.linalg.norm(u)), float(np.linalg.norm(v))
-    if nu == 0 or nv == 0:
+    if nu <= EPS or nv <= EPS:  # no direction (e.g. coincident centres): undefined
         return math.nan
     c = float(np.clip(u @ v / (nu * nv), -1.0, 1.0))
     return math.degrees(math.acos(c))
@@ -193,10 +193,10 @@ def _record(
 def _sector(a: Box, b: Box, relation: str) -> tuple[bool, float]:
     lx, lz = _local(a, b)
     holds = {
-        "left_of": lx > 0 and lx + EPS >= abs(lz),
-        "right_of": lx < 0 and -lx + EPS >= abs(lz),
-        "in_front_of": lz > 0 and lz > abs(lx) + EPS,
-        "behind": lz < 0 and -lz > abs(lx) + EPS,
+        "left_of": lx > EPS and lx + EPS >= abs(lz),
+        "right_of": lx < -EPS and -lx + EPS >= abs(lz),
+        "in_front_of": lz > EPS and lz > abs(lx) + EPS,
+        "behind": lz < -EPS and -lz > abs(lx) + EPS,
     }[relation]
     off = _angle_deg(np.array([lx, lz]), DIRECTIONAL[relation][0])
     return bool(holds), off
@@ -222,7 +222,7 @@ def _directional(c: RelationClaim, a: Box, b: Anchor, text: str) -> FeedbackReco
 def _near(a: Box, b: Anchor, room: Room, text: str) -> FeedbackRecord:
     dist = gap(a, b, room)
     ids = [a.id, _name(b)]
-    if dist < NEAR_M:  # strict, so no EPS
+    if dist < NEAR_M - EPS:  # strict: exactly 0.50 m (within EPS) is not near
         return _record("satisfied", "intent", ids)
     return _record("unsatisfied", "intent", ids, "too_far",
                    f"{text}: edge distance {dist:.2f} m ≥ {NEAR_M:.2f} m; "
