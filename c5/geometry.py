@@ -20,7 +20,6 @@ from collections import deque
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy import ndimage
 
 from c5.scene import Box, Room
 
@@ -103,14 +102,12 @@ def overlaps(a: Box, b: Box, tolerance: float) -> bool:
 
 
 def out_of_bounds(box: Box, room: Room, tolerance: float) -> float:
-    """How far the box pokes outside the room, in metres (0.0 if inside within tolerance)."""
+    """How far the box's furthest corner lies outside the room, in metres: the straight-line
+    distance from that corner to the room (relations.md). 0.0 if within ``tolerance``."""
     pts = corners(box)
-    over = max(
-        float((-pts[:, 0]).max()),
-        float((pts[:, 0] - room.width).max()),
-        float((-pts[:, 1]).max()),
-        float((pts[:, 1] - room.depth).max()),
-    )
+    dx = np.maximum(np.maximum(-pts[:, 0], pts[:, 0] - room.width), 0.0)
+    dz = np.maximum(np.maximum(-pts[:, 1], pts[:, 1] - room.depth), 0.0)
+    over = float(np.hypot(dx, dz).max())
     return over if over > tolerance else 0.0
 
 
@@ -119,37 +116,43 @@ def in_bounds(box: Box, room: Room, tolerance: float) -> bool:
 
 
 # ------------------------------------------------------------------ walkable grid
+#
+# relations.md, door path: grid points every ``cell`` metres from the corner origin, on the walls
+# included. A point is walkable when it is at least clearance / 2 from every wall and from every
+# box's footprint (shortest distance). Walkable points connect to their four neighbours.
+
+_EPS = 1e-9  # inclusive comparisons ("at least") pass despite floating-point noise
 
 
 def grid_shape(room: Room, cell: float) -> tuple[int, int]:
-    """(nx, nz) cells covering the room; cell (i, j) has centre ((i+.5)*cell, (j+.5)*cell)."""
-    return math.ceil(room.width / cell), math.ceil(room.depth / cell)
+    """(nx, nz) grid points; point (i, j) is at (i * cell, j * cell), walls included."""
+    return (int(math.floor(room.width / cell + _EPS)) + 1,
+            int(math.floor(room.depth / cell + _EPS)) + 1)
 
 
-def occupancy(room: Room, boxes: list[Box], cell: float) -> NDArray[np.bool_]:
-    """Boolean (nx, nz) grid, True where a cell centre lies inside any box."""
+def grid_points(room: Room, cell: float) -> tuple[Array, Array]:
     nx, nz = grid_shape(room, cell)
-    gx, gz = np.meshgrid((np.arange(nx) + 0.5) * cell, (np.arange(nz) + 0.5) * cell, indexing="ij")
-    occ = np.zeros((nx, nz), dtype=bool)
-    for box in boxes:
-        ax, az = axes(box)
-        dx, dz = gx - box.x, gz - box.z
-        lx = dx * ax[0] + dz * ax[1]
-        lz = dx * az[0] + dz * az[1]
-        occ |= (np.abs(lx) <= box.width / 2) & (np.abs(lz) <= box.depth / 2)
-    return occ
+    return np.meshgrid(np.arange(nx) * cell, np.arange(nz) * cell, indexing="ij")
+
+
+def distance_to_box(px: Array, pz: Array, box: Box) -> Array:
+    """Shortest distance from each point (x, z) to the box's footprint (0 inside it)."""
+    left, front = axes(box)
+    dx, dz = px - box.x, pz - box.z
+    ex = np.maximum(np.abs(dx * left[0] + dz * left[1]) - box.width / 2, 0.0)
+    ez = np.maximum(np.abs(dx * front[0] + dz * front[1]) - box.depth / 2, 0.0)
+    return np.hypot(ex, ez)
 
 
 def walkable(room: Room, boxes: list[Box], clearance: float, cell: float) -> NDArray[np.bool_]:
-    """Cells where a disc of diameter ``clearance`` fits clear of boxes and walls.
-
-    A cell is walkable when its centre is at least ``clearance / 2`` from every blocked cell
-    centre and from the room walls. Accuracy is limited by ``cell``.
-    """
-    free = ~occupancy(room, boxes, cell)
-    padded = np.pad(free, 1, constant_values=False)  # the walls are obstacles
-    dist = ndimage.distance_transform_edt(padded)[1:-1, 1:-1] * cell
-    return free & (dist >= clearance / 2)
+    """Grid points where a disc of diameter ``clearance`` fits clear of the walls and boxes."""
+    px, pz = grid_points(room, cell)
+    r = clearance / 2
+    ok = ((px >= r - _EPS) & (px <= room.width - r + _EPS)
+          & (pz >= r - _EPS) & (pz <= room.depth - r + _EPS))
+    for box in boxes:
+        ok &= distance_to_box(px, pz, box) >= r - _EPS
+    return ok
 
 
 def reachable(grid: NDArray[np.bool_], start: tuple[int, int]) -> NDArray[np.bool_]:
@@ -170,7 +173,8 @@ def reachable(grid: NDArray[np.bool_], start: tuple[int, int]) -> NDArray[np.boo
 
 
 def cell_of(point: tuple[float, float], cell: float) -> tuple[int, int]:
-    return int(point[0] // cell), int(point[1] // cell)
+    """Index of the grid point nearest to ``point``."""
+    return int(round(point[0] / cell)), int(round(point[1] / cell))
 
 
 def path_exists(

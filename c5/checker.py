@@ -127,7 +127,7 @@ def door_start(door: Door, room: Room) -> tuple[float, float]:
 def door_blocked(room: Room, objects: list[Box], door: Door) -> bool | None:
     """True if the door's walkable region is not (one of) the largest; None if undefined."""
     grid = geo.walkable(room, objects, DOOR_PATH_M, GRID_M)
-    i, j = geo.cell_of(door_start(door, room), GRID_M)
+    i, j = geo.cell_of(door_start(door, room), GRID_M)  # nearest grid point
     if not (0 <= i < grid.shape[0] and 0 <= j < grid.shape[1]):
         return None
     if not grid[i, j]:
