@@ -169,6 +169,14 @@ def test_bounds_axis_aligned():
     assert not g.in_bounds(box(x=0.45, z=2.5), ROOM, tolerance=0.01)
 
 
+def test_bounds_is_the_straight_line_distance_of_a_corner():
+    # a corner 0.008 m past two walls at once is 0.0113 m from the room: out at 0.01 m
+    corner = box(x=0.5 - 0.008, z=0.5 - 0.008)
+    assert math.isclose(g.out_of_bounds(corner, ROOM, tolerance=0.0), math.hypot(0.008, 0.008))
+    assert not g.in_bounds(corner, ROOM, tolerance=0.01)
+    assert g.in_bounds(box(x=0.5 - 0.008, z=2.5), ROOM, tolerance=0.01)  # one wall only
+
+
 def test_bounds_uses_rotated_corners():
     # a unit box 0.6 m from the wall fits axis-aligned but not turned 45 degrees
     assert g.in_bounds(box(x=0.6, z=2.5), ROOM, tolerance=0.0)
@@ -184,14 +192,30 @@ def test_box_far_from_walls_is_in_bounds_at_any_yaw(x, z, yaw_deg):
 # ---------------------------------------------------------------- walkable grid
 
 
-def test_occupancy_area():
-    occ = g.occupancy(SQUARE, [box(x=2, z=2, width=2, depth=1)], cell=0.05)
-    assert math.isclose(occ.sum() * 0.05**2, 2.0, rel_tol=0.05)
+def test_grid_points_sit_on_multiples_of_the_cell_walls_included():
+    assert g.grid_shape(SQUARE, 0.05) == (81, 81)
+    px, pz = g.grid_points(SQUARE, 0.05)
+    assert (px[0, 0], pz[0, 0], px[-1, 0], pz[0, -1]) == (0.0, 0.0, 4.0, 4.0)
+    assert g.cell_of((2.02, 0.524), 0.05) == (40, 10)  # nearest grid point, not the cell below
 
 
-def test_occupancy_follows_yaw():
-    along_x = g.occupancy(SQUARE, [box(x=2, z=2, width=3, depth=0.2)], cell=0.05)
-    turned = g.occupancy(SQUARE, [box(x=2, z=2, yaw_deg=90, width=3, depth=0.2)], cell=0.05)
+def test_distance_to_box_is_the_shortest_distance_to_its_footprint():
+    b = box(x=2, z=2, width=1, depth=1)  # spans 1.5..2.5 on both axes
+    px, pz = np.array([2.0, 3.0, 3.0]), np.array([2.0, 2.0, 3.0])
+    assert np.allclose(g.distance_to_box(px, pz, b), [0.0, 0.5, math.hypot(0.5, 0.5)])
+
+
+def test_walkable_needs_half_the_clearance_from_each_box_inclusive():
+    b = box(x=2, z=2, width=1, depth=1)  # east edge at x = 2.5
+    w = g.walkable(SQUARE, [b], clearance=0.8, cell=0.05)
+    assert w[58, 40]  # x = 2.90: exactly 0.40 m from the box
+    assert not w[57, 40]  # x = 2.85: 0.35 m
+
+
+def test_walkable_follows_yaw():
+    along_x = g.walkable(SQUARE, [box(x=2, z=2, width=3, depth=0.2)], clearance=0.8, cell=0.05)
+    turned = g.walkable(SQUARE, [box(x=2, z=2, yaw_deg=90, width=3, depth=0.2)], clearance=0.8,
+                        cell=0.05)
     assert np.array_equal(along_x.T, turned)
 
 
@@ -208,6 +232,12 @@ def test_path_through_gap_depends_on_clearance():
     kw = {"cell": 0.05, "start": (2.0, 0.5), "goal": (2.0, 3.5)}
     assert g.path_exists(SQUARE, wall_with_gap(1.0), clearance=0.8, **kw)
     assert not g.path_exists(SQUARE, wall_with_gap(1.0), clearance=1.2, **kw)
+
+
+def test_a_gap_exactly_the_path_width_is_passable():
+    kw = {"cell": 0.05, "start": (2.0, 0.5), "goal": (2.0, 3.5), "clearance": 0.8}
+    assert g.path_exists(SQUARE, wall_with_gap(0.80), **kw)
+    assert not g.path_exists(SQUARE, wall_with_gap(0.79), **kw)
 
 
 def test_closed_wall_blocks_any_clearance():

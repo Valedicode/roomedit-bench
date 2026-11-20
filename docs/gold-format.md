@@ -243,6 +243,8 @@ hours checks the wording.
 2. At most one new object per category in a turn.
 3. Starting scenes are physically valid: no collisions, everything inside, every door open.
    Otherwise the checker reports the same pre-existing problem every turn and burns retries.
+   Keep every door's centre at least 0.45 m from the room's corners; closer than 0.40 m it is
+   always blocked (`relations.md`, door path).
 4. Directional relations (`left_of`, `right_of`, `in_front_of`, `behind`) never use a lamp,
    round table or wall as anchor.
 5. Categories come from the task's catalogue, spelt as in the catalogue; frontless ones are
