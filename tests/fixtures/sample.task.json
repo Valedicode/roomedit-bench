@@ -25,7 +25,7 @@
     "turns": [
       {"idx": 0, "text": "Move the chair next to the desk.", "type": "simple"},
       {"idx": 1, "text": "Now turn it to face the desk.", "type": "reference"},
-      {"idx": 2, "text": "Actually put it back where it was.", "type": "undo"}
+      {"idx": 2, "text": "Undo that.", "type": "undo"}
     ]
   }
 }

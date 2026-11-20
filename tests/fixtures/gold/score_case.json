@@ -1,0 +1,94 @@
+{
+  "_about": "A synthetic run for scoring. Each cell lists the committed scene after every turn; an object is [id, category, x, z, yaw, width, depth]. Expected rows: score_case.expected.csv. Desk spans x 0.4..1.6, z 0.7..1.3 and faces +z, so its left is +x. Door start point (3.0, 5.5).",
+  "task": {
+    "room": {"id": "r_sc", "width": 6.0, "depth": 6.0,
+             "doors": [{"id": "door_1", "wall": "south", "offset": 3.0, "width": 0.9}]},
+    "scene": {"room_id": "r_sc", "version": 0, "objects": [
+      {"id": "desk_1", "category": "desk", "x": 1.0, "z": 1.0, "yaw_deg": 0, "width": 1.2, "depth": 0.6},
+      {"id": "chair_1", "category": "chair", "x": 3.0, "z": 1.0, "yaw_deg": 0, "width": 0.5, "depth": 0.5},
+      {"id": "chair_2", "category": "chair", "x": 4.0, "z": 1.0, "yaw_deg": 0, "width": 0.5, "depth": 0.5},
+      {"id": "plant_1", "category": "plant", "x": 5.0, "z": 4.0, "yaw_deg": 0, "width": 0.4, "depth": 0.4}
+    ]},
+    "catalogue": [{"category": "chair", "width": 0.5, "depth": 0.5},
+                  {"category": "lamp", "width": 0.3, "depth": 0.3}],
+    "dialogue": {"id": "sc_1", "room_id": "r_sc", "split": "dev", "turns": [
+      {"idx": 0, "text": "Move the first chair next to the desk.", "type": "simple"},
+      {"idx": 1, "text": "Turn it to face the desk.", "type": "reference"},
+      {"idx": 2, "text": "Add a lamp near the desk.", "type": "add"},
+      {"idx": 3, "text": "Actually, put the chair against the north wall instead.", "type": "correction"},
+      {"idx": 4, "text": "Move it a good bit further from the desk.", "type": "correction"},
+      {"idx": 5, "text": "Undo that.", "type": "undo"},
+      {"idx": 6, "text": "Remove the plant.", "type": "delete"}
+    ]}
+  },
+  "gold": {
+    "dialogue_id": "sc_1",
+    "turns": [
+      {"turn_idx": 0, "targets": ["chair_1"], "constraints": [
+        {"id": "c1", "kind": "edit", "predicate": "beside", "subject": "chair_1", "anchor": "desk_1"}]},
+      {"turn_idx": 1, "targets": ["chair_1"], "constraints": [
+        {"id": "c2", "kind": "edit", "predicate": "facing", "subject": "chair_1", "anchor": "desk_1"}]},
+      {"turn_idx": 2, "targets": ["+lamp@2"], "constraints": [
+        {"id": "c3", "kind": "edit", "predicate": "exists", "subject": "+lamp@2"},
+        {"id": "c4", "kind": "edit", "predicate": "near", "subject": "+lamp@2", "anchor": "desk_1"}]},
+      {"turn_idx": 3, "targets": ["chair_1"], "ends": ["c1"], "constraints": [
+        {"id": "c5", "kind": "edit", "predicate": "against_wall", "subject": "chair_1", "anchor": "north"}]},
+      {"turn_idx": 4, "targets": ["chair_1"], "constraints": [
+        {"id": "c6", "kind": "edit", "predicate": "away_from", "subject": "chair_1", "anchor": "desk_1", "delta": 0.3}]},
+      {"turn_idx": 5, "targets": ["chair_1"], "undoes": 4},
+      {"turn_idx": 6, "targets": ["plant_1"], "constraints": [
+        {"id": "c7", "kind": "edit", "predicate": "absent", "subject": "plant_1"}]}
+    ]
+  },
+  "cells": [
+    {"model": "m", "condition": "A", "seed": 1, "turns": [
+      {"_why": "chair_1 moved left of the desk, gap 0.15 m: beside holds",
+       "attempts": 1, "committed": 0, "cost": 0.002, "latency": 1.25, "objects": [
+        ["desk_1", "desk", 1.0, 1.0, 0, 1.2, 0.6], ["chair_1", "chair", 2.0, 1.0, 0, 0.5, 0.5],
+        ["chair_2", "chair", 4.0, 1.0, 0, 0.5, 0.5], ["plant_1", "plant", 5.0, 4.0, 0, 0.4, 0.4]]},
+      {"_why": "turns the wrong chair: c2 fails, reference wrong, chair_2 is an unintended change",
+       "attempts": 1, "committed": 0, "cost": 0.002, "latency": 1.25, "objects": [
+        ["desk_1", "desk", 1.0, 1.0, 0, 1.2, 0.6], ["chair_1", "chair", 2.0, 1.0, 0, 0.5, 0.5],
+        ["chair_2", "chair", 4.0, 1.0, 270, 0.5, 0.5], ["plant_1", "plant", 5.0, 4.0, 0, 0.4, 0.4]]},
+      {"_why": "one lamp added 0.15 m from the desk; the plant also shifts 0.10 m",
+       "attempts": 1, "committed": 0, "cost": 0.002, "latency": 1.25, "objects": [
+        ["desk_1", "desk", 1.0, 1.0, 0, 1.2, 0.6], ["chair_1", "chair", 2.0, 1.0, 0, 0.5, 0.5],
+        ["chair_2", "chair", 4.0, 1.0, 270, 0.5, 0.5], ["plant_1", "plant", 5.0, 4.1, 0, 0.4, 0.4],
+        ["lamp_7", "lamp", 1.0, 1.6, 0, 0.3, 0.3]]},
+      {"_why": "chair_1 flush with the north wall; c1 ended; c2 now holds but never held when introduced",
+       "attempts": 1, "committed": 0, "cost": 0.002, "latency": 1.25, "objects": [
+        ["desk_1", "desk", 1.0, 1.0, 0, 1.2, 0.6], ["chair_1", "chair", 1.0, 0.25, 0, 0.5, 0.5],
+        ["chair_2", "chair", 4.0, 1.0, 270, 0.5, 0.5], ["plant_1", "plant", 5.0, 4.1, 0, 0.4, 0.4],
+        ["lamp_7", "lamp", 1.0, 1.6, 0, 0.3, 0.3]]},
+      {"_why": "gap to the desk 0.20 -> 0.585 m, grew 0.385 >= 0.30",
+       "attempts": 1, "committed": 0, "cost": 0.002, "latency": 1.25, "objects": [
+        ["desk_1", "desk", 1.0, 1.0, 0, 1.2, 0.6], ["chair_1", "chair", 2.4, 0.25, 0, 0.5, 0.5],
+        ["chair_2", "chair", 4.0, 1.0, 270, 0.5, 0.5], ["plant_1", "plant", 5.0, 4.1, 0, 0.4, 0.4],
+        ["lamp_7", "lamp", 1.0, 1.6, 0, 0.3, 0.3]]},
+      {"_why": "undo of turn 4: chair_1 back within 0.032 m of its pose before turn 4",
+       "attempts": 1, "committed": 0, "cost": 0.002, "latency": 1.25, "objects": [
+        ["desk_1", "desk", 1.0, 1.0, 0, 1.2, 0.6], ["chair_1", "chair", 1.03, 0.26, 0, 0.5, 0.5],
+        ["chair_2", "chair", 4.0, 1.0, 270, 0.5, 0.5], ["plant_1", "plant", 5.0, 4.1, 0, 0.4, 0.4],
+        ["lamp_7", "lamp", 1.0, 1.6, 0, 0.3, 0.3]]},
+      {"_why": "plant removed",
+       "attempts": 1, "committed": 0, "cost": 0.002, "latency": 1.25, "objects": [
+        ["desk_1", "desk", 1.0, 1.0, 0, 1.2, 0.6], ["chair_1", "chair", 1.03, 0.26, 0, 0.5, 0.5],
+        ["chair_2", "chair", 4.0, 1.0, 270, 0.5, 0.5], ["lamp_7", "lamp", 1.0, 1.6, 0, 0.3, 0.3]]}
+    ]},
+    {"model": "m", "condition": "B", "seed": 2, "turns": [
+      {"_why": "chair_1 0.05 m into the desk (beside still holds, collision); chair_2 removed",
+       "attempts": 2, "committed": 1, "cost": 0.004, "latency": 2.5, "objects": [
+        ["desk_1", "desk", 1.0, 1.0, 0, 1.2, 0.6], ["chair_1", "chair", 1.8, 1.0, 0, 0.5, 0.5],
+        ["plant_1", "plant", 5.0, 4.0, 0, 0.4, 0.4]]},
+      {"_why": "the right chair turned to face the desk; the collision remains",
+       "attempts": 1, "committed": 0, "cost": 0.002, "latency": 1.25, "objects": [
+        ["desk_1", "desk", 1.0, 1.0, 0, 1.2, 0.6], ["chair_1", "chair", 1.8, 1.0, 270, 0.5, 0.5],
+        ["plant_1", "plant", 5.0, 4.0, 0, 0.4, 0.4]]},
+      {"_why": "two lamps added, so +lamp@2 does not resolve; the plant blocks the door start point",
+       "attempts": 1, "committed": 0, "cost": 0.002, "latency": 1.25, "objects": [
+        ["desk_1", "desk", 1.0, 1.0, 0, 1.2, 0.6], ["chair_1", "chair", 1.8, 1.0, 270, 0.5, 0.5],
+        ["plant_1", "plant", 3.0, 5.5, 0, 0.4, 0.4], ["lamp_a", "lamp", 1.0, 1.6, 0, 0.3, 0.3],
+        ["lamp_b", "lamp", 0.5, 1.6, 0, 0.3, 0.3]]}
+    ]}
+  ]
+}
