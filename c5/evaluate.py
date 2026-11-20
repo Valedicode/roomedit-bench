@@ -1,0 +1,402 @@
+"""Evaluator: relations, structural checks and physical validity.
+
+Only this module reads gold (``<tasks>/gold/gold_<dialogue_id>.json``, hard rule 2). It
+implements every relation, structural check and physical-validity test itself from
+docs/relations.md and must not import the checker, solver, executor or geometry modules (hard
+rule 3), nor c5.run, c5.agents or c5.llm, which import the checker. File formats and the
+scoring decisions follow docs/gold-format.md; the frame follows docs/conventions.md.
+
+Thresholds are the constants below, each taken from relations.md. Where relations.md is silent,
+the reading taken is a named constant or a small function in "Reading choices", so it is easy
+to change.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+from scipy import ndimage
+
+from c5.scene import (
+    Box,
+    Door,
+    Room,
+    Scene,
+)
+
+# ------------------------------------------------------------------ thresholds (relations.md)
+
+NEAR_M = 0.50  # near: edge-to-edge distance < 0.50 m
+FACING_DEG = 15.0  # facing: angle <= 15 deg
+WALL_GAP_M = 0.05  # against_wall: both back corners <= 0.05 m from the wall
+WALL_ANGLE_DEG = 5.0  # against_wall: front within 5 deg of the wall's inward normal
+DELTA_M = 0.10  # away_from / toward: default minimum change
+MOVED_M = 0.05  # moved: centre shifted by > 0.05 m
+MOVED_DEG = 5.0  # moved: yaw changed by > 5 deg
+SAME_PLACE_M = 0.05  # takes_place_of and undo: centre within 0.05 m
+SAME_YAW_DEG = 5.0  # undo: yaw within 5 deg
+COLLISION_M = 0.02  # collision: interpenetration > 0.02 m
+BOUNDS_M = 0.01  # bounds: a corner outside the room by > 0.01 m
+PATH_WIDTH_M = 0.80  # door path: width of the path
+GRID_M = 0.05  # door path: grid spacing
+DOOR_START_M = 0.50  # door path: start point this far into the room from the door's centre
+
+# ------------------------------------------------------------------ reading choices
+
+# Float tolerance: a value within EPS of a threshold counts as exactly on it, so that "<=" and
+# ">=" include the boundary and "<" and ">" exclude it despite rounding noise.
+EPS = 1e-9
+# Door path: a grid point is walkable when a disc of the path's width centred on it touches no
+# box (distance >= half the width) and stays inside the room (same clearance from every wall).
+PATH_CLEARANCE_M = PATH_WIDTH_M / 2
+WALL_CLEARANCE_M = PATH_WIDTH_M / 2
+# Grid points sit at multiples of GRID_M from the room's corner origin, edges included; a door's
+# start point snaps to the nearest one. Regions are 4-connected (scipy structure of rank 1).
+GRID_CONNECTIVITY = 1
+# Categories without a meaningful front (authoring rule 5). Walls are treated as frontless too:
+# beside a wall reduces to near, and directional relations to a wall never hold.
+FRONTLESS = frozenset({"lamp", "round_table"})
+
+WALLS: tuple[str, ...] = ("north", "south", "east", "west")
+DIRECTIONAL = frozenset({"left_of", "right_of", "in_front_of", "behind"})
+RELATIVE = frozenset({"away_from", "toward"})
+ONE_TURN = RELATIVE | {"takes_place_of"}  # checked only in their own turn (section 5)
+STRUCTURAL = frozenset({"exists", "absent", "takes_place_of"})
+# Inward normal of each wall, as the yaw whose front (sin t, cos t) points along it.
+INWARD_YAW = {"north": 0.0, "south": 180.0, "west": 90.0, "east": 270.0}
+
+# ------------------------------------------------------------------ geometry
+
+Anchor = Box | str  # a str anchor is a wall name
+
+
+def yaw_rad(yaw_deg: float) -> float:
+    """The one place this module turns degrees into radians."""
+    return math.radians(yaw_deg)
+
+
+def axes(yaw_deg: float) -> tuple[np.ndarray, np.ndarray]:
+    """World (x, z) unit vectors of an object's front (local +z) and left (local +x)."""
+    t = yaw_rad(yaw_deg)
+    return np.array([math.sin(t), math.cos(t)]), np.array([math.cos(t), -math.sin(t)])
+
+
+def corners(b: Box) -> np.ndarray:
+    """Corners as (x, z) rows: back-right, back-left, front-left, front-right."""
+    front, left = axes(b.yaw_deg)
+    c = np.array([b.x, b.z])
+    hf, hl = front * (b.depth / 2), left * (b.width / 2)
+    return np.array([c - hf - hl, c - hf + hl, c + hf + hl, c + hf - hl])
+
+
+def local_xz(a: Box, b: Box) -> tuple[float, float]:
+    """a's centre in b's local frame: lx > 0 is b's left, lz > 0 is b's front."""
+    front, left = axes(b.yaw_deg)
+    d = np.array([a.x - b.x, a.z - b.z])
+    return float(d @ left), float(d @ front)
+
+
+def yaw_diff(a: float, b: float) -> float:
+    """Smallest absolute difference of two yaws, in degrees (0..180)."""
+    d = (a - b) % 360.0
+    return min(d, 360.0 - d)
+
+
+def shift(a: Box, b: Box) -> float:
+    """Distance between two boxes' centres."""
+    return math.hypot(a.x - b.x, a.z - b.z)
+
+
+def penetration(a: Box, b: Box) -> float:
+    """Interpenetration depth: the smallest overlap of the two footprints' projections on the
+    four edge normals (separating axis test), so the shortest push that separates them. Zero
+    when the boxes are apart or only touch."""
+    pa, pb = corners(a), corners(b)
+    depth = math.inf
+    for n in (*axes(a.yaw_deg), *axes(b.yaw_deg)):
+        qa, qb = pa @ n, pb @ n
+        depth = min(depth, float(min(qa.max(), qb.max()) - max(qa.min(), qb.min())))
+    return max(depth, 0.0)
+
+
+def _point_segment(p: np.ndarray, s0: np.ndarray, s1: np.ndarray) -> float:
+    d = s1 - s0
+    t = float(np.clip((p - s0) @ d / (d @ d), 0.0, 1.0))
+    return float(np.hypot(*(p - s0 - t * d)))
+
+
+def edge_distance(a: Box, b: Box) -> float:
+    """Edge-to-edge distance between two footprints; 0 when they touch or overlap."""
+    if penetration(a, b) > 0.0:
+        return 0.0
+    pa, pb = corners(a), corners(b)
+    return min(
+        _point_segment(p, q[i], q[(i + 1) % 4])
+        for ps, q in ((pa, pb), (pb, pa))
+        for p in ps
+        for i in range(4)
+    )
+
+
+def into_room(points: np.ndarray, wall: str, room: Room) -> np.ndarray:
+    """Signed distance of (x, z) points from a wall's plane, positive on the room's side."""
+    x, z = points[..., 0], points[..., 1]
+    if wall == "north":
+        return z
+    if wall == "south":
+        return room.depth - z
+    if wall == "west":
+        return x
+    return room.width - x
+
+
+def wall_distance(a: Box, wall: str, room: Room) -> float:
+    """Distance from a's footprint to the wall plane; 0 when it touches or crosses it."""
+    return max(float(into_room(corners(a), wall, room).min()), 0.0)
+
+
+def wall_centre(wall: str, room: Room) -> tuple[float, float]:
+    """Midpoint of a wall, used as its centre by ``facing``."""
+    return {
+        "north": (room.width / 2, 0.0),
+        "south": (room.width / 2, room.depth),
+        "west": (0.0, room.depth / 2),
+        "east": (room.width, room.depth / 2),
+    }[wall]
+
+
+def distance(a: Box, b: Anchor, room: Room) -> float:
+    """Edge-to-edge distance to an object, or distance to a wall's plane."""
+    return wall_distance(a, b, room) if isinstance(b, str) else edge_distance(a, b)
+
+
+# ------------------------------------------------------------------ relations (relations.md)
+
+
+def near(a: Box, b: Anchor, room: Room) -> bool:
+    return distance(a, b, room) < NEAR_M - EPS
+
+
+def left_of(a: Box, b: Box) -> bool:
+    lx, lz = local_xz(a, b)
+    return lx > EPS and lx >= abs(lz) - EPS
+
+
+def right_of(a: Box, b: Box) -> bool:
+    lx, lz = local_xz(a, b)
+    return lx < -EPS and -lx >= abs(lz) - EPS
+
+
+def in_front_of(a: Box, b: Box) -> bool:
+    lx, lz = local_xz(a, b)
+    return lz > EPS and lz > abs(lx) + EPS
+
+
+def behind(a: Box, b: Box) -> bool:
+    lx, lz = local_xz(a, b)
+    return lz < -EPS and -lz > abs(lx) + EPS
+
+
+_DIRECTIONAL_FNS = {
+    "left_of": left_of, "right_of": right_of, "in_front_of": in_front_of, "behind": behind,
+}
+
+
+def frontless(b: Anchor) -> bool:
+    return isinstance(b, str) or b.category in FRONTLESS
+
+
+def beside(a: Box, b: Anchor, room: Room) -> bool:
+    """(left_of or right_of) and near; just near when b has no meaningful front."""
+    if not near(a, b, room):
+        return False
+    return frontless(b) or left_of(a, b) or right_of(a, b)  # type: ignore[arg-type]
+
+
+def facing(a: Box, b: Anchor, room: Room) -> bool:
+    bx, bz = wall_centre(b, room) if isinstance(b, str) else (b.x, b.z)
+    dx, dz = bx - a.x, bz - a.z
+    if math.hypot(dx, dz) <= EPS:
+        return False
+    return yaw_diff(a.yaw_deg, math.degrees(math.atan2(dx, dz))) <= FACING_DEG + EPS
+
+
+def against_wall(a: Box, room: Room, wall: str | None = None) -> bool:
+    back = corners(a)[:2]
+    for w in (wall,) if wall else WALLS:
+        close = bool((np.abs(into_room(back, w, room)) <= WALL_GAP_M + EPS).all())
+        if close and yaw_diff(a.yaw_deg, INWARD_YAW[w]) <= WALL_ANGLE_DEG + EPS:
+            return True
+    return False
+
+
+def away_from(
+    a0: Box, b0: Anchor, a1: Box, b1: Anchor, room: Room, delta: float | None = None
+) -> bool:
+    """The distance grew by at least delta (default 0.10 m) since the scene before the turn."""
+    need = DELTA_M if delta is None else delta
+    return distance(a1, b1, room) - distance(a0, b0, room) >= need - EPS
+
+
+def toward(
+    a0: Box, b0: Anchor, a1: Box, b1: Anchor, room: Room, delta: float | None = None
+) -> bool:
+    """The distance shrank by at least delta (default 0.10 m) since the scene before the turn."""
+    need = DELTA_M if delta is None else delta
+    return distance(a0, b0, room) - distance(a1, b1, room) >= need - EPS
+
+
+def relation_holds(
+    rel: str, a: Box, b: Anchor | None, room: Room, *, a_before: Box | None = None,
+    b_before: Anchor | None = None, delta: float | None = None,
+) -> bool:
+    """One of the ten relations, with a as subject and b as anchor (a wall name or a box)."""
+    if rel == "against_wall":
+        return against_wall(a, room, b) if b is None or isinstance(b, str) else False
+    if b is None:
+        return False
+    if rel in RELATIVE:
+        if a_before is None or b_before is None:
+            return False
+        return (away_from if rel == "away_from" else toward)(a_before, b_before, a, b, room, delta)
+    if rel in DIRECTIONAL:
+        return False if isinstance(b, str) else _DIRECTIONAL_FNS[rel](a, b)
+    if rel == "near":
+        return near(a, b, room)
+    if rel == "beside":
+        return beside(a, b, room)
+    if rel == "facing":
+        return facing(a, b, room)
+    raise ValueError(f"unknown relation {rel!r}")
+
+
+# ------------------------------------------------------------------ change and structure
+
+
+def moved(before: Box, after: Box) -> bool:
+    """Centre shifted by more than 0.05 m or yaw changed by more than 5 deg."""
+    return (shift(before, after) > MOVED_M + EPS
+            or yaw_diff(before.yaw_deg, after.yaw_deg) > MOVED_DEG + EPS)
+
+
+def changed(obj_id: str, before: dict[str, Box], after: dict[str, Box]) -> bool:
+    """Moved, removed or added between two scenes."""
+    b0, b1 = before.get(obj_id), after.get(obj_id)
+    if b0 is None or b1 is None:
+        return (b0 is None) != (b1 is None)
+    return moved(b0, b1)
+
+
+def takes_place_of(a_after: Box, b_before: Box) -> bool:
+    return shift(a_after, b_before) <= SAME_PLACE_M + EPS
+
+
+def undo_holds(scene: Scene, earlier: Scene) -> bool:
+    """Same object ids as ``earlier`` and every object within 0.05 m and 5 deg of its pose."""
+    now = {o.id: o for o in scene.objects}
+    then = {o.id: o for o in earlier.objects}
+    if set(now) != set(then):
+        return False
+    return all(
+        shift(now[i], then[i]) <= SAME_PLACE_M + EPS
+        and yaw_diff(now[i].yaw_deg, then[i].yaw_deg) <= SAME_YAW_DEG + EPS
+        for i in now
+    )
+
+
+# ------------------------------------------------------------------ physical validity
+
+
+@dataclass(frozen=True)
+class Physical:
+    collisions: tuple[tuple[str, str], ...]  # pairs of colliding object ids
+    out_of_bounds: tuple[str, ...]  # objects with a corner outside the room
+    blocked_doors: tuple[str, ...]  # door ids
+
+    @property
+    def ok(self) -> bool:
+        return not (self.collisions or self.out_of_bounds or self.blocked_doors)
+
+
+def collisions(scene: Scene) -> list[tuple[str, str]]:
+    objs = scene.objects
+    return [
+        (a.id, b.id)
+        for i, a in enumerate(objs)
+        for b in objs[i + 1:]
+        if penetration(a, b) > COLLISION_M + EPS
+    ]
+
+
+def outside_by(b: Box, room: Room) -> float:
+    """How far the box's furthest corner lies outside the room (Euclidean, 0 if inside)."""
+    c = corners(b)
+    dx = np.maximum(np.maximum(-c[:, 0], c[:, 0] - room.width), 0.0)
+    dz = np.maximum(np.maximum(-c[:, 1], c[:, 1] - room.depth), 0.0)
+    return float(np.hypot(dx, dz).max())
+
+
+def out_of_bounds(room: Room, scene: Scene) -> list[str]:
+    return [o.id for o in scene.objects if outside_by(o, room) > BOUNDS_M + EPS]
+
+
+def door_start(door: Door, room: Room) -> tuple[float, float]:
+    """A point DOOR_START_M into the room from the door's centre, along the inward normal."""
+    if door.wall == "north":
+        return door.offset, DOOR_START_M
+    if door.wall == "south":
+        return door.offset, room.depth - DOOR_START_M
+    if door.wall == "west":
+        return DOOR_START_M, door.offset
+    return room.width - DOOR_START_M, door.offset
+
+
+def _grid(length: float) -> np.ndarray:
+    return np.arange(int(math.floor(length / GRID_M + EPS)) + 1) * GRID_M
+
+
+def walkable(room: Room, scene: Scene) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Walkable mask over the door-path grid, indexed [x, z], with the grid's x and z values."""
+    xs, zs = _grid(room.width), _grid(room.depth)
+    px, pz = np.meshgrid(xs, zs, indexing="ij")
+    ok = (
+        (px >= WALL_CLEARANCE_M - EPS) & (px <= room.width - WALL_CLEARANCE_M + EPS)
+        & (pz >= WALL_CLEARANCE_M - EPS) & (pz <= room.depth - WALL_CLEARANCE_M + EPS)
+    )
+    for b in scene.objects:
+        front, left = axes(b.yaw_deg)
+        dx, dz = px - b.x, pz - b.z
+        ex = np.maximum(np.abs(dx * left[0] + dz * left[1]) - b.width / 2, 0.0)
+        ez = np.maximum(np.abs(dx * front[0] + dz * front[1]) - b.depth / 2, 0.0)
+        ok &= np.hypot(ex, ez) >= PATH_CLEARANCE_M - EPS
+    return ok, xs, zs
+
+
+def blocked_doors(room: Room, scene: Scene) -> list[str]:
+    """Doors whose start point is not in the largest walkable region (ties count as largest)."""
+    if not room.doors:
+        return []
+    ok, xs, zs = walkable(room, scene)
+    labels, _ = ndimage.label(ok, structure=ndimage.generate_binary_structure(2, GRID_CONNECTIVITY))
+    sizes = np.bincount(labels.ravel())
+    sizes[0] = 0  # background (not walkable)
+    largest = int(sizes.max())
+    out = []
+    for door in room.doors:
+        sx, sz = door_start(door, room)
+        i = min(max(int(round(sx / GRID_M)), 0), len(xs) - 1)
+        j = min(max(int(round(sz / GRID_M)), 0), len(zs) - 1)
+        region = int(labels[i, j])
+        if region == 0 or sizes[region] < largest:
+            out.append(door.id)
+    return out
+
+
+def physical(room: Room, scene: Scene) -> Physical:
+    return Physical(
+        collisions=tuple(collisions(scene)),
+        out_of_bounds=tuple(out_of_bounds(room, scene)),
+        blocked_doors=tuple(blocked_doors(room, scene)),
+    )
