@@ -803,3 +803,5 @@ def test_oracle_replay_of_the_fixture_meets_every_goal(tmp_path):
     [cell] = cells
     assert [t.goals for t in cell.turns] == [{"c1": True}, {"c2": True}, {ev.UNDO_GOAL: True}]
     assert all(t.all_goal for t in cell.turns)
+    # a correct run also keeps what earlier turns established
+    assert [t.standing for t in cell.turns] == [{}, {"c1": True}, {"c1": True}]
