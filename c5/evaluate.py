@@ -890,6 +890,9 @@ class TurnScore:
     non_targets: int | None  # None on undo turns
     unintended: int | None  # None on undo turns
     reference_correct: bool | None  # None unless a reference turn
+    # mean centre shift (m) of the non-targets still present after the turn (relations.md,
+    # "Change and preservation"); None on undo turns or when there are none
+    untargeted_displacement: float | None = None
 
     @property
     def goals_met(self) -> int:
@@ -947,18 +950,23 @@ def score_dialogue(
         }
         before, after = refs.objs[t], refs.objs[t + 1]
         target_ids = {i for r in g.targets if (i := refs.resolve(r, t)) is not None}
-        non_targets = unintended = None
+        non_targets = unintended = displacement = None
         if g.undoes is None:  # on undo turns the undo check covers every object
             others = [i for i in before if i not in target_ids]
             non_targets = len(others)
             unintended = sum(changed(i, before, after) for i in others)
+            kept = [i for i in others if i in after]  # removed ones count in unintended
+            if kept:
+                displacement = round(sum(
+                    math.hypot(after[i].x - before[i].x, after[i].z - before[i].z) for i in kept
+                ) / len(kept), 4)
         ref_ok = None
         if turns[t].type == "reference":
             ref_ok = reference_correct(g.targets, target_ids, before, after)
         out.append(TurnScore(
             turn_idx=t, turn_type=turns[t].type, goals=goals, standing=standing,
             physical=physical(room, scene), non_targets=non_targets, unintended=unintended,
-            reference_correct=ref_ok,
+            reference_correct=ref_ok, untargeted_displacement=displacement,
         ))
     return out
 
@@ -1002,7 +1010,8 @@ def score_cell(task: Task, gold: GoldDialogue, logs: Sequence[TurnLog]) -> CellS
 CSV_COLUMNS = (
     "model", "condition", "seed", "dialogue_id", "turn_idx", "turn_type", "goals_met",
     "goals_total", "all_goal", "standing_kept", "standing_total", "physical_ok", "collisions",
-    "out_of_bounds", "doors_blocked", "non_targets", "unintended", "reference_correct",
+    "out_of_bounds", "doors_blocked", "non_targets", "unintended", "untargeted_displacement",
+    "reference_correct",
     "attempts", "committed", "cost", "latency",
 )
 
@@ -1018,7 +1027,8 @@ def csv_rows(cell: CellScore) -> list[dict[str, object]]:
             "physical_ok": s.physical_ok, "collisions": len(s.physical.collisions),
             "out_of_bounds": len(s.physical.out_of_bounds),
             "doors_blocked": len(s.physical.blocked_doors), "non_targets": s.non_targets,
-            "unintended": s.unintended, "reference_correct": s.reference_correct,
+            "unintended": s.unintended, "untargeted_displacement": s.untargeted_displacement,
+            "reference_correct": s.reference_correct,
             "attempts": len(log.attempts), "committed": log.committed, "cost": log.cost,
             "latency": log.latency,
         })
