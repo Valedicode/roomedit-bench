@@ -55,13 +55,13 @@ from c5.scene import (
     Attempt,
     AttemptKind,
     CatalogueEntry,
-    Dialogue,
     FeedbackRecord,
     OracleDialogue,
     PosePatch,
     RelationClaim,
     Room,
     Scene,
+    Task,
     TokenUsage,
     TurnLog,
     TypedReply,
@@ -85,15 +85,6 @@ ApplyFn = Callable[
 ]
 # (room, before, after, model output, earlier committed claims) -> feedback
 CheckFn = Callable[[Room, Scene, Scene, Any, Sequence[RelationClaim]], list[FeedbackRecord]]
-
-
-class Task(BaseModel):
-    """A room, its starting scene, one dialogue (no gold) and the size catalogue for adds."""
-
-    room: Room
-    scene: Scene
-    dialogue: Dialogue
-    catalogue: list[CatalogueEntry] = []
 
 
 def load_tasks(tasks_dir: Path, split: str | None = None) -> list[Task]:

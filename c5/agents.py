@@ -283,7 +283,8 @@ def parity_report(rendered: dict[str, Messages], schemas: dict[str, str]) -> str
 
 
 def main(argv: list[str] | None = None) -> int:
-    from c5.run import Task, schema_model_for  # here, to avoid a circular import
+    from c5.run import schema_model_for  # here, to avoid a circular import
+    from c5.scene import Task
 
     p = argparse.ArgumentParser(prog="c5.agents", description="Render and compare prompts.")
     sub = p.add_subparsers(dest="cmd", required=True)
