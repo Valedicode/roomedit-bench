@@ -1,7 +1,8 @@
-"""Evaluator: gold models, gold checks, oracle drafts, relations and physical validity.
+"""Evaluator: gold models, gold checks, oracle drafts and per-turn scores.
 
     uv run python -m c5.evaluate check-gold [--tasks-dir tasks]
     uv run python -m c5.evaluate draft-oracle [--tasks-dir tasks] [--force]
+    uv run python -m c5.evaluate score <run_dir> [--tasks-dir tasks] [--out scores.csv]
 
 Only this module reads gold (``<tasks>/gold/gold_<dialogue_id>.json``, hard rule 2). It
 implements every relation, structural check and physical-validity test itself from
@@ -17,11 +18,14 @@ to change.
 from __future__ import annotations
 
 import argparse
+import csv
 import math
 import re
+import sys
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TextIO
 
 import numpy as np
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
@@ -38,6 +42,7 @@ from c5.scene import (
     Room,
     Scene,
     Task,
+    TurnLog,
     TypedAction,
     TypedReply,
 )
@@ -767,6 +772,311 @@ def draft_oracle_dir(tasks_dir: Path, force: bool = False) -> tuple[list[str], l
     return messages, problems
 
 
+# ------------------------------------------------------------------ scoring (sections 5, 6)
+
+
+class Refs:
+    """Resolves object references against a run's scenes s_0, s_1, ... (gold-format.md, 3).
+
+    ``scenes[t]`` is the scene before turn t and ``scenes[t + 1]`` the scene after it.
+    """
+
+    def __init__(self, scenes: Sequence[Scene]):
+        self.objs = [{o.id: o for o in s.objects} for s in scenes]
+
+    def added(self, category: str, turn: int) -> list[str] | None:
+        """Ids of that category present after ``turn`` and not before it (None if not run)."""
+        if not 0 <= turn < len(self.objs) - 1:
+            return None
+        before, after = self.objs[turn], self.objs[turn + 1]
+        return [i for i, o in after.items() if i not in before and o.category == category]
+
+    def resolve(self, ref: str, turn: int) -> str | None:
+        """Object id the reference names when used in ``turn``; None when unresolved."""
+        new = parse_new_ref(ref)
+        if new is None:
+            return ref
+        cat, k = new
+        ids = self.added(cat, k) if k <= turn else None
+        return ids[0] if ids is not None and len(ids) == 1 else None
+
+
+def predicate_value(c: Constraint, turn: int, room: Room, refs: Refs) -> bool | None:
+    """Whether c's predicate holds after ``turn``; None when a reference does not resolve."""
+    before, after = refs.objs[turn], refs.objs[turn + 1]
+    new = parse_new_ref(c.subject)
+    if c.predicate == "absent" and new is not None and new[1] <= turn:
+        if refs.added(*new) == []:
+            return True  # none of that category was added
+    sid = refs.resolve(c.subject, turn)
+    if sid is None:
+        return None
+    if c.predicate == "exists":
+        return sid in after
+    if c.predicate == "absent":
+        return sid not in after
+    bid = None
+    if c.anchor is not None and c.anchor not in WALLS:
+        bid = refs.resolve(c.anchor, turn)
+        if bid is None:
+            return None
+    a1 = after.get(sid)
+    if c.predicate == "takes_place_of":
+        b0 = before.get(bid) if bid is not None else None
+        return a1 is not None and b0 is not None and takes_place_of(a1, b0)
+    if a1 is None:
+        return False
+    b1: Anchor | None = c.anchor if bid is None else after.get(bid)
+    if bid is not None and b1 is None:
+        return False
+    if c.predicate in RELATIVE:
+        a0 = before.get(sid)
+        b0b: Anchor | None = c.anchor if bid is None else before.get(bid)
+        if a0 is None or b0b is None:
+            return False
+        return relation_holds(c.predicate, a1, b1, room, a_before=a0, b_before=b0b,
+                              delta=c.delta)
+    return relation_holds(c.predicate, a1, b1, room)
+
+
+def constraint_met(c: Constraint, value: bool | None) -> bool:
+    """edit and preserve must hold, forbid must not; an unresolved reference fails."""
+    if value is None:
+        return False
+    return not value if c.kind == "forbid" else value
+
+
+def no_longer_stands(gold: GoldDialogue, c_turn: int, c: Constraint, turn: int) -> bool:
+    """Whether a constraint of turn ``c_turn`` is out of force after ``turn`` (section 5)."""
+    if c.predicate in ONE_TURN:
+        return True
+    for u in range(c_turn + 1, turn + 1):
+        g = gold.turns[u]
+        if c.id in g.ends or g.undoes == c_turn:
+            return True
+        removes = {x.subject for x in g.constraints
+                   if x.predicate == "absent" and x.kind != "forbid"}
+        if c.subject in removes or c.anchor in removes:
+            return True
+    return False
+
+
+def reference_correct(
+    target_refs: Iterable[str], target_ids: set[str], before: dict[str, Box],
+    after: dict[str, Box],
+) -> bool:
+    """A target changed and no other object of the same category as a target changed."""
+    cats = {o.category for i in target_ids if (o := before.get(i) or after.get(i)) is not None}
+    cats |= {new[0] for r in target_refs if (new := parse_new_ref(r)) is not None}
+    if not any(changed(i, before, after) for i in target_ids):
+        return False
+    others = (set(before) | set(after)) - target_ids
+    return not any(
+        changed(i, before, after) for i in others
+        if (before.get(i) or after[i]).category in cats
+    )
+
+
+UNDO_GOAL = "undo_check"
+
+
+@dataclass
+class TurnScore:
+    turn_idx: int
+    turn_type: str
+    goals: dict[str, bool]  # this turn's constraint ids (and UNDO_GOAL) -> met
+    standing: dict[str, bool]  # standing constraints that held when introduced -> still met
+    physical: Physical
+    non_targets: int | None  # None on undo turns
+    unintended: int | None  # None on undo turns
+    reference_correct: bool | None  # None unless a reference turn
+
+    @property
+    def goals_met(self) -> int:
+        return sum(self.goals.values())
+
+    @property
+    def goals_total(self) -> int:
+        return len(self.goals)
+
+    @property
+    def all_goal(self) -> bool:
+        return all(self.goals.values())
+
+    @property
+    def standing_kept(self) -> int:
+        return sum(self.standing.values())
+
+    @property
+    def standing_total(self) -> int:
+        return len(self.standing)
+
+    @property
+    def physical_ok(self) -> bool:
+        return self.physical.ok
+
+
+def score_dialogue(
+    task: Task, gold: GoldDialogue, scenes_after: Sequence[Scene]
+) -> list[TurnScore]:
+    """Per-turn scores of one run of a dialogue, given each turn's committed scene in order."""
+    turns = task.dialogue.turns
+    if [t.idx for t in turns] != list(range(len(turns))):
+        raise ValueError(f"{task.dialogue.id}: turn idx must be 0, 1, 2, ... in order")
+    if [g.turn_idx for g in gold.turns] != [t.idx for t in turns]:
+        raise ValueError(f"{task.dialogue.id}: gold turns do not match the dialogue "
+                         "(run check-gold)")
+    if len(scenes_after) > len(turns):
+        raise ValueError(f"{task.dialogue.id}: {len(scenes_after)} scenes for {len(turns)} turns")
+    room = task.room
+    states = [task.scene, *scenes_after]
+    refs = Refs(states)
+    held: dict[str, bool] = {}  # constraint id -> met in its own turn
+    out: list[TurnScore] = []
+    for t, scene in enumerate(scenes_after):
+        g = gold.turns[t]
+        goals = {c.id: constraint_met(c, predicate_value(c, t, room, refs)) for c in g.constraints}
+        if g.undoes is not None:
+            goals[UNDO_GOAL] = 0 <= g.undoes < t and undo_holds(scene, states[g.undoes])
+        held.update({c.id: goals[c.id] for c in g.constraints})
+        standing = {
+            c.id: constraint_met(c, predicate_value(c, t, room, refs))
+            for u in range(t)
+            for c in gold.turns[u].constraints
+            if held.get(c.id) and not no_longer_stands(gold, u, c, t)
+        }
+        before, after = refs.objs[t], refs.objs[t + 1]
+        target_ids = {i for r in g.targets if (i := refs.resolve(r, t)) is not None}
+        non_targets = unintended = None
+        if g.undoes is None:  # on undo turns the undo check covers every object
+            others = [i for i in before if i not in target_ids]
+            non_targets = len(others)
+            unintended = sum(changed(i, before, after) for i in others)
+        ref_ok = None
+        if turns[t].type == "reference":
+            ref_ok = reference_correct(g.targets, target_ids, before, after)
+        out.append(TurnScore(
+            turn_idx=t, turn_type=turns[t].type, goals=goals, standing=standing,
+            physical=physical(room, scene), non_targets=non_targets, unintended=unintended,
+            reference_correct=ref_ok,
+        ))
+    return out
+
+
+def chain_success(turns: Sequence[TurnScore], n_turns: int) -> bool:
+    """Every turn of the dialogue met all its goals and the final scene is physically valid.
+    A run with fewer scored turns than the dialogue has does not succeed."""
+    return (n_turns > 0 and len(turns) == n_turns and all(t.all_goal for t in turns)
+            and turns[-1].physical_ok)
+
+
+@dataclass
+class CellScore:
+    """One cell (model x condition x seed x dialogue) of a run."""
+
+    logs: list[TurnLog]
+    turns: list[TurnScore]
+    n_turns: int
+
+    @property
+    def chain_success(self) -> bool:
+        return chain_success(self.turns, self.n_turns)
+
+
+def score_cell(task: Task, gold: GoldDialogue, logs: Sequence[TurnLog]) -> CellScore:
+    """Score one cell's turn logs (in turn order, as the runner writes them)."""
+    if not logs:
+        raise ValueError("no turns logged")
+    key = (logs[0].dialogue_id, logs[0].model, logs[0].condition, logs[0].seed)
+    for n, log in enumerate(logs):
+        if (log.dialogue_id, log.model, log.condition, log.seed) != key:
+            raise ValueError(f"line {n + 1}: belongs to another cell than line 1")
+        if log.turn_idx != n:
+            raise ValueError(f"line {n + 1}: turn_idx {log.turn_idx}, expected {n}")
+    if key[0] != task.dialogue.id:
+        raise ValueError(f"logs are for {key[0]!r}, task is {task.dialogue.id!r}")
+    turns = score_dialogue(task, gold, [log.scene_after for log in logs])
+    return CellScore(logs=list(logs), turns=turns, n_turns=len(task.dialogue.turns))
+
+
+CSV_COLUMNS = (
+    "model", "condition", "seed", "dialogue_id", "turn_idx", "turn_type", "goals_met",
+    "goals_total", "all_goal", "standing_kept", "standing_total", "physical_ok", "collisions",
+    "out_of_bounds", "doors_blocked", "non_targets", "unintended", "reference_correct",
+    "attempts", "committed", "cost", "latency",
+)
+
+
+def csv_rows(cell: CellScore) -> list[dict[str, object]]:
+    rows = []
+    for log, s in zip(cell.logs, cell.turns, strict=True):
+        rows.append({
+            "model": log.model, "condition": log.condition, "seed": log.seed,
+            "dialogue_id": log.dialogue_id, "turn_idx": s.turn_idx, "turn_type": s.turn_type,
+            "goals_met": s.goals_met, "goals_total": s.goals_total, "all_goal": s.all_goal,
+            "standing_kept": s.standing_kept, "standing_total": s.standing_total,
+            "physical_ok": s.physical_ok, "collisions": len(s.physical.collisions),
+            "out_of_bounds": len(s.physical.out_of_bounds),
+            "doors_blocked": len(s.physical.blocked_doors), "non_targets": s.non_targets,
+            "unintended": s.unintended, "reference_correct": s.reference_correct,
+            "attempts": len(log.attempts), "committed": log.committed, "cost": log.cost,
+            "latency": log.latency,
+        })
+    return rows
+
+
+def _cell_text(v: object) -> object:
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return int(v)
+    return v
+
+
+def write_csv(cells: Iterable[CellScore], out: TextIO) -> int:
+    """One row per turn: raw counts, booleans as 1/0, empty where not applicable."""
+    w = csv.DictWriter(out, fieldnames=CSV_COLUMNS, lineterminator="\n")
+    w.writeheader()
+    n = 0
+    for cell in cells:
+        for row in csv_rows(cell):
+            w.writerow({k: _cell_text(v) for k, v in row.items()})
+            n += 1
+    return n
+
+
+def load_cell(path: Path) -> list[TurnLog]:
+    return [TurnLog.model_validate_json(line)
+            for line in path.read_text("utf-8").splitlines() if line.strip()]
+
+
+def score_run(run_dir: Path, tasks_dir: Path) -> tuple[list[CellScore], list[str]]:
+    """Score every ``*.jsonl`` cell of a run directory. Returns the cells and any problems."""
+    tasks = {t.dialogue.id: t for t in load_tasks(tasks_dir)}
+    golds: dict[str, GoldDialogue] = {}
+    cells: list[CellScore] = []
+    problems: list[str] = []
+    for path in sorted(run_dir.glob("*.jsonl")):
+        try:
+            logs = load_cell(path)
+        except ValidationError as e:
+            problems += [f"{path}: {m}" for m in _errors(e)]
+            continue
+        if not logs:
+            continue
+        did = logs[0].dialogue_id
+        if did not in tasks:
+            problems.append(f"{path}: no task file for dialogue {did!r} in {tasks_dir}")
+            continue
+        try:
+            if did not in golds:
+                golds[did] = load_gold(tasks_dir, did)
+            cells.append(score_cell(tasks[did], golds[did], logs))
+        except (OSError, ValidationError, ValueError) as e:
+            problems.append(f"{path}: {e}")
+    return cells, problems
+
+
 # ------------------------------------------------------------------ CLI
 
 
@@ -788,6 +1098,23 @@ def _draft_oracle_cmd(tasks_dir: Path, force: bool) -> int:
     return 1 if problems else 0
 
 
+def _score_cmd(run_dir: Path, tasks_dir: Path, out: Path | None) -> int:
+    if not run_dir.is_dir():
+        print(f"{run_dir}: not a directory", file=sys.stderr)
+        return 1
+    cells, problems = score_run(run_dir, tasks_dir)
+    if out is None:
+        rows = write_csv(cells, sys.stdout)
+    else:
+        with out.open("w", encoding="utf-8", newline="") as f:
+            rows = write_csv(cells, f)
+    for p in problems:
+        print(p, file=sys.stderr)
+    print(f"{rows} turns scored in {len(cells)} cells"
+          + (f", written to {out}" if out else ""), file=sys.stderr)
+    return 1 if problems else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="c5.evaluate", description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="command", required=True)
@@ -796,10 +1123,16 @@ def main(argv: list[str] | None = None) -> int:
     do = sub.add_parser("draft-oracle", help="write draft oracle replies from the gold")
     do.add_argument("--tasks-dir", type=Path, default=Path("tasks"))
     do.add_argument("--force", action="store_true", help="overwrite existing oracle files")
+    sc = sub.add_parser("score", help="score a run directory, one CSV row per turn")
+    sc.add_argument("run_dir", type=Path)
+    sc.add_argument("--tasks-dir", type=Path, default=Path("tasks"))
+    sc.add_argument("--out", type=Path, default=None, help="CSV path (default: stdout)")
     args = p.parse_args(argv)
     if args.command == "check-gold":
         return _check_gold_cmd(args.tasks_dir)
-    return _draft_oracle_cmd(args.tasks_dir, args.force)
+    if args.command == "draft-oracle":
+        return _draft_oracle_cmd(args.tasks_dir, args.force)
+    return _score_cmd(args.run_dir, args.tasks_dir, args.out)
 
 
 if __name__ == "__main__":

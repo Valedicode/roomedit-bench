@@ -1,5 +1,5 @@
 """Evaluator tests. Expected verdicts are worked out by hand and kept as golden files in
-tests/fixtures/gold/ (relations, physical validity, gold checks, oracle drafts).
+tests/fixtures/gold/ (relations, physical validity, a synthetic run and its CSV, oracle drafts).
 """
 
 import ast
@@ -17,12 +17,15 @@ from pydantic import ValidationError
 
 from c5 import evaluate as ev
 from c5.scene import (
+    Attempt,
     Box,
     OracleDialogue,
     PosePatch,
     Room,
     Scene,
     Task,
+    TokenUsage,
+    TurnLog,
     TypedReply,
 )
 
@@ -488,3 +491,315 @@ def test_draft_oracle_names_new_objects_and_handles_odd_turns():
     assert replies[1] == PosePatch(updates=[], adds=[], deletes=[], intent=[])
     assert notes == ["turn 1: nothing to draft; left as an empty pose patch (no-op), "
                      "write it by hand"]
+
+
+# ------------------------------------------------------------------ references and predicates
+
+
+# Scenes s_0..s_3: turn 0 adds lamp_9, turn 1 adds lamp_4, turn 2 removes lamp_9.
+S0 = scene(obj("desk_1", 1.0, 1.0, w=1.2, d=0.6), obj("chair_1", 3.0, 1.0))
+S1 = scene(*S0.objects, obj("lamp_9", 1.0, 1.6, w=0.3, d=0.3))
+S2 = scene(*S1.objects, obj("lamp_4", 4.0, 4.0, w=0.3, d=0.3))
+S3 = scene(*(o for o in S2.objects if o.id != "lamp_9"))
+REFS = ev.Refs([S0, S1, S2, S3])
+
+
+@pytest.mark.parametrize(("ref", "turn", "expected"), [
+    ("chair_1", 0, "chair_1"),
+    ("+lamp@0", 0, "lamp_9"),
+    ("+lamp@0", 2, "lamp_9"),  # follows the id, though another lamp came later
+    ("+lamp@1", 1, "lamp_4"),
+    ("+lamp@1", 0, None),  # used before its turn
+    ("+chair@0", 0, None),  # none of that category added
+    ("+lamp@5", 5, None),  # not run
+])
+def test_reference_resolution(ref, turn, expected):
+    assert REFS.resolve(ref, turn) == expected
+
+
+def con(predicate, subject, anchor=None, kind="edit", delta=None, cid="c1") -> ev.Constraint:
+    return ev.Constraint(id=cid, kind=kind, predicate=predicate, subject=subject, anchor=anchor,
+                         delta=delta)
+
+
+@pytest.mark.parametrize(("c", "turn", "value"), [
+    (con("exists", "+lamp@0"), 0, True),
+    (con("near", "+lamp@0", "desk_1"), 0, True),  # gap 0.15 m
+    (con("exists", "+lamp@0"), 2, False),  # removed in turn 2
+    (con("absent", "+lamp@0"), 2, True),
+    (con("absent", "+lamp@0"), 1, False),
+    (con("absent", "+chair@1"), 1, True),  # none of that category was added
+    (con("exists", "+chair@1"), 1, None),  # unresolved
+    (con("near", "+chair@1", "desk_1"), 1, None),
+    (con("near", "chair_1", "+lamp@0"), 2, False),  # anchor resolved but gone
+    (con("absent", "chair_1"), 0, False),
+])
+def test_predicate_values_with_new_object_references(c, turn, value):
+    assert ev.predicate_value(c, turn, ROOM6, REFS) is value
+
+
+def test_two_new_objects_of_one_category_leave_the_reference_unresolved():
+    two = scene(*S0.objects, obj("lamp_1", 1.0, 1.6, w=0.3, d=0.3),
+                obj("lamp_2", 2.0, 1.6, w=0.3, d=0.3))
+    refs = ev.Refs([S0, two])
+    assert refs.resolve("+lamp@0", 0) is None
+    for c in (con("exists", "+lamp@0"), con("absent", "+lamp@0"),
+              con("near", "+lamp@0", "desk_1", kind="forbid")):
+        assert ev.predicate_value(c, 0, ROOM6, refs) is None
+        assert ev.constraint_met(c, None) is False  # every constraint using it fails
+
+
+@pytest.mark.parametrize(("kind", "value", "met"), [
+    ("edit", True, True), ("edit", False, False), ("preserve", True, True),
+    ("preserve", False, False), ("forbid", True, False), ("forbid", False, True),
+    ("forbid", None, False),
+])
+def test_constraint_kinds(kind, value, met):
+    assert ev.constraint_met(con("near", "chair_1", "desk_1", kind=kind), value) is met
+
+
+# ------------------------------------------------------------------ carry-forward
+
+
+def carry_gold() -> ev.GoldDialogue:
+    return ev.GoldDialogue.model_validate({"dialogue_id": "cf", "turns": [
+        {"turn_idx": 0, "targets": ["chair_1"], "constraints": [
+            {"id": "c1", "kind": "edit", "predicate": "near", "subject": "chair_1",
+             "anchor": "desk_1"},
+            {"id": "c2", "kind": "edit", "predicate": "takes_place_of", "subject": "sofa_1",
+             "anchor": "armchair_1"},
+            {"id": "c3", "kind": "edit", "predicate": "near", "subject": "plant_1",
+             "anchor": "desk_1"},
+            {"id": "c4", "kind": "edit", "predicate": "near", "subject": "chair_1",
+             "anchor": "plant_1"},
+            {"id": "c5", "kind": "edit", "predicate": "near", "subject": "sofa_1",
+             "anchor": "desk_1"},
+        ]},
+        {"turn_idx": 1, "targets": ["chair_1"], "constraints": [
+            {"id": "c6", "kind": "edit", "predicate": "away_from", "subject": "chair_1",
+             "anchor": "desk_1"},
+            {"id": "c7", "kind": "edit", "predicate": "facing", "subject": "chair_1",
+             "anchor": "desk_1"},
+        ]},
+        {"turn_idx": 2, "targets": ["chair_1"], "ends": ["c1"]},
+        {"turn_idx": 3, "targets": ["plant_1"], "constraints": [
+            {"id": "c8", "kind": "edit", "predicate": "absent", "subject": "plant_1"},
+            {"id": "c9", "kind": "forbid", "predicate": "absent", "subject": "desk_1"},
+        ]},
+        {"turn_idx": 4, "targets": ["chair_1"], "undoes": 1},
+    ]})
+
+
+@pytest.mark.parametrize(("cid", "c_turn", "turn", "ended"), [
+    ("c1", 0, 1, False),
+    ("c1", 0, 2, True),  # listed in ends
+    ("c2", 0, 1, True),  # one-turn: takes_place_of
+    ("c6", 1, 2, True),  # one-turn: away_from
+    ("c3", 0, 2, False),
+    ("c3", 0, 3, True),  # its subject removed by a later absent
+    ("c4", 0, 3, True),  # its anchor removed by a later absent
+    ("c5", 0, 3, False),  # a forbid-absent of the desk removes nothing
+    ("c7", 1, 3, False),
+    ("c7", 1, 4, True),  # its turn was undone
+    ("c8", 3, 4, False),  # absent carries forward
+])
+def test_no_longer_stands(cid, c_turn, turn, ended):
+    gold = carry_gold()
+    c = next(x for x in gold.turns[c_turn].constraints if x.id == cid)
+    assert ev.no_longer_stands(gold, c_turn, c, turn) is ended
+
+
+SWAP_TASK = Task.model_validate({
+    "room": {"id": "r", "width": 6.0, "depth": 6.0, "doors": []},
+    "scene": {"room_id": "r", "version": 0, "objects": [
+        obj("sofa_1", 1.0, 1.0, w=1.0, d=0.5).model_dump(),
+        obj("armchair_1", 4.0, 1.0, w=0.6, d=0.6).model_dump(),
+        obj("lamp_1", 3.0, 4.0, w=0.3, d=0.3).model_dump()]},
+    "dialogue": {"id": "sw", "room_id": "r", "split": "dev", "turns": [
+        {"idx": 0, "text": "Swap the sofa and the armchair.", "type": "swap"},
+        {"idx": 1, "text": "Put the lamp by the armchair.", "type": "simple"}]},
+})
+SWAP_GOLD = ev.GoldDialogue.model_validate({"dialogue_id": "sw", "turns": [
+    {"turn_idx": 0, "targets": ["sofa_1", "armchair_1"], "constraints": [
+        {"id": "c1", "kind": "edit", "predicate": "takes_place_of", "subject": "sofa_1",
+         "anchor": "armchair_1"},
+        {"id": "c2", "kind": "edit", "predicate": "takes_place_of", "subject": "armchair_1",
+         "anchor": "sofa_1"}]},
+    {"turn_idx": 1, "targets": ["lamp_1"], "constraints": [
+        {"id": "c3", "kind": "edit", "predicate": "near", "subject": "lamp_1",
+         "anchor": "armchair_1"}]},
+]})
+
+
+def test_swap_is_checked_in_its_turn_only_and_moving_back_is_unintended():
+    s1 = scene(obj("sofa_1", 4.0, 1.0, w=1.0, d=0.5), obj("armchair_1", 1.04, 1.03, w=0.6, d=0.6),
+               obj("lamp_1", 3.0, 4.0, w=0.3, d=0.3))
+    s2 = scene(obj("sofa_1", 1.0, 2.5, w=1.0, d=0.5), obj("armchair_1", 1.04, 1.03, w=0.6, d=0.6),
+               obj("lamp_1", 1.04, 1.63, w=0.3, d=0.3))
+    t0, t1 = ev.score_dialogue(SWAP_TASK, SWAP_GOLD, [s1, s2])
+    assert t0.goals == {"c1": True, "c2": True}
+    assert (t0.non_targets, t0.unintended) == (1, 0)
+    assert t1.goals == {"c3": True} and t1.standing == {}
+    assert (t1.non_targets, t1.unintended) == (2, 1)  # the sofa moved again
+
+
+# ------------------------------------------------------------------ reference rule
+
+BEFORE = {o.id: o for o in (obj("chair_1", 1.0, 1.0), obj("chair_2", 3.0, 1.0),
+                            obj("lamp_1", 5.0, 1.0, w=0.3, d=0.3))}
+
+
+def after(**changes) -> dict[str, Box]:
+    out = dict(BEFORE)
+    for i, pose in changes.items():
+        if pose is None:
+            del out[i]
+        else:
+            out[i] = BEFORE[i].model_copy(update=pose) if i in BEFORE else pose
+    return out
+
+
+@pytest.mark.parametrize(("targets", "changes", "expected"), [
+    (["chair_1"], {"chair_1": {"x": 1.5}}, True),
+    (["chair_1"], {"chair_2": {"x": 3.5}}, False),  # the wrong chair
+    (["chair_1"], {"chair_1": {"x": 1.5}, "chair_2": {"x": 3.5}}, False),  # both chairs
+    (["chair_1"], {"chair_1": {"x": 1.5}, "lamp_1": {"x": 5.2}}, True),  # left to UCR
+    (["chair_1"], {}, False),  # nothing changed
+    (["chair_1"], {"chair_1": {"x": 1.04}}, False),  # below the moved threshold
+    (["chair_1"], {"chair_1": None}, True),  # removed
+    (["+lamp@0"], {"lamp_2": obj("lamp_2", 1.0, 2.0, w=0.3, d=0.3)}, True),
+    (["+lamp@0"], {"lamp_2": obj("lamp_2", 1.0, 2.0, w=0.3, d=0.3),
+                   "lamp_1": {"x": 4.0}}, False),  # another lamp changed
+])
+def test_reference_rule(targets, changes, expected):
+    aft = after(**changes)
+    tids = {t if not t.startswith("+") else "lamp_2" for t in targets}
+    assert ev.reference_correct(targets, tids, BEFORE, aft) is expected
+
+
+# ------------------------------------------------------------------ scoring a run (golden)
+
+CASE = load(GOLD / "score_case.json")
+
+
+def turn_log(cell: dict, idx: int, turn: dict, room_id: str, dialogue_id: str) -> TurnLog:
+    objects = [Box(id=i, category=c, x=x, z=z, yaw_deg=y, width=w, depth=d)
+               for i, c, x, z, y, w, d in turn["objects"]]
+    n, committed = turn["attempts"], turn["committed"]
+    patch = PosePatch(updates=[], adds=[], deletes=[], intent=[])
+    attempts = [
+        Attempt(
+            kind="initial" if k == 0 else "schema_repair", raw="{}",
+            parsed=patch if k == committed else None,
+            schema_valid=k == committed, feedback=[], tokens=TokenUsage(), cost=turn["cost"] / n,
+            latency=turn["latency"] / n,
+        )
+        for k in range(n)
+    ]
+    return TurnLog(
+        dialogue_id=dialogue_id, turn_idx=idx, condition=cell["condition"], model=cell["model"],
+        seed=cell["seed"], attempts=attempts, committed=committed,
+        scene_after=Scene(room_id=room_id, version=idx + 1, objects=objects),
+        tokens=TokenUsage(), cost=turn["cost"], latency=turn["latency"],
+    )
+
+
+def write_case(tmp_path: Path, case: dict = CASE) -> tuple[Path, Path]:
+    tdir, run_dir = tmp_path / "tdir", tmp_path / "run"
+    (tdir / "gold").mkdir(parents=True)
+    run_dir.mkdir()
+    task = Task.model_validate(case["task"])
+    did = task.dialogue.id
+    (tdir / f"{did}.task.json").write_text(json.dumps(case["task"]), "utf-8")
+    (tdir / "gold" / f"gold_{did}.json").write_text(json.dumps(case["gold"]), "utf-8")
+    for cell in case["cells"]:
+        lines = [turn_log(cell, i, t, task.scene.room_id, did).model_dump_json() + "\n"
+                 for i, t in enumerate(cell["turns"])]
+        name = f"{cell['model']}__{cell['condition']}__s{cell['seed']}__{did}.jsonl"
+        (run_dir / name).write_text("".join(lines), "utf-8")
+    (run_dir / "manifest.json").write_text("{}", "utf-8")
+    return tdir, run_dir
+
+
+def test_score_cli_writes_the_golden_csv(tmp_path):
+    tdir, run_dir = write_case(tmp_path)
+    out = tmp_path / "scores.csv"
+    assert ev.main(["score", str(run_dir), "--tasks-dir", str(tdir), "--out", str(out)]) == 0
+    assert out.read_text("utf-8") == (GOLD / "score_case.expected.csv").read_text("utf-8")
+
+
+def test_score_cli_prints_to_stdout_without_out(tmp_path, capsys):
+    tdir, run_dir = write_case(tmp_path)
+    assert ev.main(["score", str(run_dir), "--tasks-dir", str(tdir)]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == (GOLD / "score_case.expected.csv").read_text("utf-8")
+    assert "10 turns scored in 2 cells" in captured.err
+
+
+def test_scored_case_details(tmp_path):
+    tdir, run_dir = write_case(tmp_path)
+    (a, b), problems = ev.score_run(run_dir, tdir)
+    assert problems == []
+    assert a.turns[1].goals == {"c2": False}
+    # retention: c2 never held when introduced, so it is left out even when it holds later
+    assert a.turns[3].standing == {"c3": True, "c4": True}  # c1 ended in turn 3
+    task = Task.model_validate(CASE["task"])
+    c2 = ev.GoldDialogue.model_validate(CASE["gold"]).turns[1].constraints[0]
+    refs = ev.Refs([task.scene, *(log.scene_after for log in a.logs)])
+    assert ev.predicate_value(c2, 3, task.room, refs) is True
+    assert a.turns[5].goals == {ev.UNDO_GOAL: True}
+    assert a.turns[5].standing == {"c3": True, "c4": True, "c5": True}
+    assert b.turns[2].goals == {"c3": False, "c4": False}  # two lamps: unresolved
+    assert b.turns[2].physical.blocked_doors == ("door_1",)
+    assert b.turns[0].physical.collisions == (("desk_1", "chair_1"),)
+    assert not a.chain_success  # turn 1 missed its goal
+    assert not b.chain_success  # only 3 of 7 turns logged
+
+
+def ts(all_goal: bool, ok: bool = True) -> ev.TurnScore:
+    blocked = () if ok else ("door_1",)
+    return ev.TurnScore(turn_idx=0, turn_type="simple", goals={"c1": all_goal}, standing={},
+                        physical=ev.Physical((), (), blocked), non_targets=0, unintended=0,
+                        reference_correct=None)
+
+
+@pytest.mark.parametrize(("turns", "n", "expected"), [
+    ([ts(True), ts(True)], 2, True),
+    ([ts(True), ts(False)], 2, False),
+    ([ts(True, ok=False), ts(True)], 2, True),  # only the final scene must be valid
+    ([ts(True), ts(True, ok=False)], 2, False),
+    ([ts(True)], 2, False),  # incomplete
+    ([], 0, False),
+])
+def test_chain_success(turns, n, expected):
+    assert ev.chain_success(turns, n) is expected
+
+
+def test_score_reports_cells_it_cannot_score(tmp_path, capsys):
+    tdir, run_dir = write_case(tmp_path)
+    other = (run_dir / "m__A__s1__sc_1.jsonl").read_text("utf-8").replace('"sc_1"', '"zz_9"')
+    (run_dir / "m__A__s1__zz_9.jsonl").write_text(other, "utf-8")
+    lines = (run_dir / "m__B__s2__sc_1.jsonl").read_text("utf-8").splitlines(keepends=True)
+    (run_dir / "m__B__s2__sc_1.jsonl").write_text(lines[1] + lines[0], "utf-8")
+    assert ev.main(["score", str(run_dir), "--tasks-dir", str(tdir)]) == 1
+    err = capsys.readouterr().err
+    assert "no task file for dialogue 'zz_9'" in err
+    assert "line 1: turn_idx 1, expected 0" in err
+    (tdir / "gold" / "gold_sc_1.json").unlink()
+    _, problems = ev.score_run(run_dir, tdir)
+    assert any("gold_sc_1.json" in p for p in problems)
+
+
+# ------------------------------------------------------------------ end to end (oracle replay)
+
+
+def test_oracle_replay_of_the_fixture_meets_every_goal(tmp_path):
+    from c5.run import load_tasks, run_oracle  # tests may import the runner; evaluate.py may not
+
+    tasks = [t for t in load_tasks(FIXTURES) if t.dialogue.id == "fx_dialogue_1"]
+    run_dir, _ = run_oracle(tasks, FIXTURES, tmp_path)
+    cells, problems = ev.score_run(run_dir, FIXTURES)
+    assert problems == []
+    [cell] = cells
+    assert [t.goals for t in cell.turns] == [{"c1": True}, {"c2": True}, {ev.UNDO_GOAL: True}]
+    assert all(t.all_goal for t in cell.turns)
