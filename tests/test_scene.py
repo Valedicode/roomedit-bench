@@ -179,3 +179,15 @@ def test_attempt_parses_patches_and_replies_apart():
 def test_turn_types_are_a_closed_list(bad):
     with pytest.raises(ValidationError):
         Turn(idx=0, text="x", type=bad)
+
+
+def test_a_task_file_cannot_carry_extra_fields_such_as_gold():
+    import json
+    from pathlib import Path
+
+    from c5.scene import Task
+
+    raw = json.loads((Path(__file__).parent / "fixtures" / "sample.task.json").read_text())
+    Task.model_validate(raw)
+    with pytest.raises(ValidationError):
+        Task.model_validate(raw | {"gold": []})

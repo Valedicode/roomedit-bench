@@ -210,6 +210,19 @@ class Dialogue(_Model):
     turns: list[Turn]
 
 
+class Task(_Model):
+    """A room, its starting scene, one dialogue and the size catalogue for adds.
+
+    Unknown fields are refused, so a task file can never carry gold (that lives in
+    tasks/gold/, read only by the evaluator).
+    """
+
+    room: Room
+    scene: Scene
+    dialogue: Dialogue
+    catalogue: list[CatalogueEntry] = []
+
+
 class OracleTurn(_Model):
     turn_idx: int
     reply: TypedReply | PosePatch
