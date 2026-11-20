@@ -1,10 +1,11 @@
 """Evaluator tests. Expected verdicts are worked out by hand and kept as golden files in
-tests/fixtures/gold/ (relations, physical validity).
+tests/fixtures/gold/ (relations, physical validity, gold checks).
 """
 
 import ast
 import json
 import math
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -12,12 +13,14 @@ from pathlib import Path
 import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
+from pydantic import ValidationError
 
 from c5 import evaluate as ev
 from c5.scene import (
     Box,
     Room,
     Scene,
+    Task,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -241,3 +244,160 @@ def test_evaluate_imports_no_checker_solver_or_executor_code():
                             check=True, cwd=Path(__file__).parent.parent).stdout.split()
     assert "c5.evaluate" in loaded
     assert not set(loaded) & FORBIDDEN
+
+
+# ------------------------------------------------------------------ gold models
+
+
+def test_new_object_references_parse():
+    assert ev.parse_new_ref("+round_table@3") == ("round_table", 3)
+    assert ev.parse_new_ref("chair_1") is None
+    assert ev.parse_new_ref("+lamp") is None
+
+
+@pytest.mark.parametrize("change", [
+    {"subject": "north"},  # a wall is not an object
+    {"anchor": "+lamp"},  # malformed reference
+    {"anchor": "desk 1"},
+    {"predicate": "between"},  # out of the vocabulary
+    {"kind": "maybe"},
+    {"note": "unknown fields are refused"},
+])
+def test_constraint_model_refuses_bad_values(change):
+    base = {"id": "c1", "kind": "edit", "predicate": "near", "subject": "chair_1",
+            "anchor": "desk_1"}
+    with pytest.raises(ValidationError):
+        ev.Constraint.model_validate(base | change)
+
+
+def test_constraint_model_accepts_walls_and_new_objects_as_anchor():
+    for a in ("north", "+lamp@0", "desk_1", None):
+        ev.Constraint(id="c1", kind="edit", predicate="near", subject="+chair@2", anchor=a)
+
+
+# ------------------------------------------------------------------ check-gold
+
+
+def test_check_gold_accepts_the_fixtures():
+    assert ev.check_gold_dir(FIXTURES) == (1, [])
+    assert ev.check_gold_dir(OFFICE) == (1, [])
+
+
+def office() -> tuple[dict, dict]:
+    return load(OFFICE / "office_07.task.json"), load(OFFICE / "gold" / "gold_office_07.json")
+
+
+def c_(g, turn, i):
+    return g["turns"][turn]["constraints"][i]
+
+
+def undo_of_undo(t, g):
+    t["dialogue"]["turns"][3]["type"] = t["dialogue"]["turns"][4]["type"] = "undo"
+    g["turns"][3] = {"turn_idx": 3, "targets": [], "undoes": 2}
+    g["turns"][4] = {"turn_idx": 4, "targets": [], "undoes": 3}
+
+
+def round_table_anchor(t, g):
+    t["scene"]["objects"].append(obj("table_1", 4.5, 2.5, w=0.8, d=0.8, cat="round_table")
+                                 .model_dump())
+    c_(g, 1, 1)["anchor"] = "table_1"
+
+
+CHECK_CASES = [
+    (lambda t, g: g.update(dialogue_id="office_08"),
+     "dialogue_id 'office_08' does not match the task's 'office_07'"),
+    (lambda t, g: g["turns"].pop(), "needs one gold turn per dialogue turn, [0, 1, 2, 3, 4]"),
+    (lambda t, g: g["turns"].reverse(), "needs one gold turn per dialogue turn"),
+    (lambda t, g: c_(g, 1, 0).update(subject="chair_9"),
+     "turn 1, c3: subject 'chair_9' is not an object of the starting scene"),
+    (lambda t, g: g["turns"][4]["targets"].append("plant_2"),
+     "turn 4: target 'plant_2' is not an object of the starting scene"),
+    (lambda t, g: c_(g, 0, 1).update(subject="+sofa@0"),
+     "turn 0, c2: subject +sofa@0: category 'sofa' is not in the catalogue"),
+    (lambda t, g: c_(g, 0, 1).update(subject="+lamp@1"),
+     "turn 0, c2: subject +lamp@1: refers to turn 1, later than its use in turn 0"),
+    (lambda t, g: g["turns"][4]["targets"].append("+lamp@9"),
+     "turn 4: target +lamp@9: turn 9 is not a turn of the dialogue"),
+    (lambda t, g: g["turns"][0]["targets"].append("+lamp@0"),
+     "turn 0: target +lamp@0 appears 2 times (at most one new object per category per turn)"),
+    (lambda t, g: c_(g, 1, 1).update(id="c1"),
+     "turn 1, c1: constraint id is not unique in the dialogue"),
+    (lambda t, g: c_(g, 1, 1).update(id="c3"),
+     "turn 1, c3: constraint id is not unique in the dialogue"),
+    (lambda t, g: g["turns"][1].update(ends=["c5"]),
+     "turn 1: ends 'c5', which is not a constraint of an earlier turn"),
+    (lambda t, g: g["turns"][1].update(ends=["c3"]),
+     "turn 1: ends 'c3', which is not a constraint of an earlier turn"),
+    (lambda t, g: g["turns"][2].update(undoes=2),
+     "turn 2: undoes 2, which is not an earlier turn"),
+    (lambda t, g: g["turns"][2].update(undoes=1),
+     "turn 2: undoes is set but the turn's type is correction"),
+    (lambda t, g: t["dialogue"]["turns"][4].update(type="undo"),
+     "turn 4: the turn's type is undo but the gold has no undoes"),
+    (undo_of_undo, "turn 4: undoes turn 3, itself an undo turn"),
+    (lambda t, g: c_(g, 1, 0).update(delta=0.3),
+     "turn 1, c3: delta is only for away_from and toward"),
+    (lambda t, g: c_(g, 2, 0).update(delta=0.0), "turn 2, c5: delta must be positive"),
+    (lambda t, g: c_(g, 1, 1).update(anchor="+lamp@0"),
+     "turn 1, c4: in_front_of must not use a lamp as anchor (authoring rule 4)"),
+    (lambda t, g: c_(g, 1, 1).update(anchor="north"),
+     "turn 1, c4: in_front_of must not use a wall as anchor (authoring rule 4)"),
+    (round_table_anchor,
+     "turn 1, c4: in_front_of must not use a round_table as anchor (authoring rule 4)"),
+    (lambda t, g: c_(g, 0, 0).update(anchor="desk_1"), "turn 0, c1: exists takes no anchor"),
+    (lambda t, g: c_(g, 1, 0).update(anchor="desk_1"),
+     "turn 1, c3: against_wall needs a wall or null as anchor"),
+    (lambda t, g: c_(g, 0, 1).update(anchor=None), "turn 0, c2: near needs an anchor"),
+    (lambda t, g: c_(g, 3, 0).update(anchor="north"),
+     "turn 3, c6: takes_place_of needs an object as anchor"),
+    (lambda t, g: t["scene"]["objects"][1].update(x=1.7),
+     "starting scene: desk_1 and chair_1 collide"),
+    (lambda t, g: t["scene"]["objects"][5].update(x=0.15),
+     "starting scene: plant_1 is outside the room"),
+    (lambda t, g: t["scene"]["objects"][5].update(x=3.0, z=5.5),
+     "starting scene: door door_1 is blocked"),
+]
+
+
+@pytest.mark.parametrize(("mutate", "problem"), CHECK_CASES, ids=[p for _, p in CHECK_CASES])
+def test_check_gold_finds_each_problem(mutate, problem):
+    task, gold = office()
+    mutate(task, gold)
+    found = ev.check_gold(Task.model_validate(task), ev.GoldDialogue.model_validate(gold))
+    assert any(problem in p for p in found), found
+
+
+def copy_office(tmp_path: Path) -> Path:
+    tdir = tmp_path / "tdir"
+    shutil.copytree(OFFICE, tdir, ignore=shutil.ignore_patterns("expected_*"))
+    return tdir
+
+
+def test_check_gold_cli(tmp_path, capsys):
+    tdir = copy_office(tmp_path)
+    assert ev.main(["check-gold", "--tasks-dir", str(tdir)]) == 0
+    assert "1 task files checked, 0 problems" in capsys.readouterr().out
+    gold_file = tdir / "gold" / "gold_office_07.json"
+    gold = load(gold_file)
+    c_(gold, 1, 0)["subject"] = "north"
+    c_(gold, 1, 1)["anchor"] = "north"
+    gold_file.write_text(json.dumps(gold), "utf-8")
+    (tdir / "gold" / "gold_other.json").write_text("{}", "utf-8")
+    assert ev.main(["check-gold", "--tasks-dir", str(tdir)]) == 1
+    out = capsys.readouterr().out
+    assert "turns.1.constraints.0.subject: Value error, 'north' is a wall, not an object" in out
+    assert "gold_other.json: no task file for this dialogue" in out
+    gold_file.unlink()
+    assert ev.main(["check-gold", "--tasks-dir", str(tdir)]) == 1
+    assert "missing (needed by office_07.task.json)" in capsys.readouterr().out
+    assert ev.main(["check-gold", "--tasks-dir", str(tmp_path / "empty")]) == 1
+    assert "no *.task.json files" in capsys.readouterr().out
+
+
+def test_check_gold_reports_every_problem_at_once():
+    task, gold = office()
+    c_(gold, 0, 1)["subject"] = "+sofa@0"
+    c_(gold, 1, 1)["anchor"] = "north"
+    gold["turns"][2]["undoes"] = 2
+    found = ev.check_gold(Task.model_validate(task), ev.GoldDialogue.model_validate(gold))
+    assert len(found) == 4  # bad category, wall anchor, undoes not earlier, undoes on correction

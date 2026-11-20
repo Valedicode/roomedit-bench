@@ -1,4 +1,6 @@
-"""Evaluator: relations, structural checks and physical validity.
+"""Evaluator: gold models, gold checks, relations and physical validity.
+
+    uv run python -m c5.evaluate check-gold [--tasks-dir tasks]
 
 Only this module reads gold (``<tasks>/gold/gold_<dialogue_id>.json``, hard rule 2). It
 implements every relation, structural check and physical-validity test itself from
@@ -13,17 +15,24 @@ to change.
 
 from __future__ import annotations
 
+import argparse
 import math
+import re
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated, Literal
 
 import numpy as np
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 from scipy import ndimage
 
 from c5.scene import (
     Box,
     Door,
+    Relation,
     Room,
     Scene,
+    Task,
 )
 
 # ------------------------------------------------------------------ thresholds (relations.md)
@@ -400,3 +409,234 @@ def physical(room: Room, scene: Scene) -> Physical:
         out_of_bounds=tuple(out_of_bounds(room, scene)),
         blocked_doors=tuple(blocked_doors(room, scene)),
     )
+
+
+# ------------------------------------------------------------------ gold models (section 9)
+
+NEW_REF = re.compile(r"\+([A-Za-z0-9_.-]+)@(\d+)")
+OBJECT_ID = re.compile(r"[A-Za-z0-9_.-]+")
+
+
+def parse_new_ref(ref: str | None) -> tuple[str, int] | None:
+    """(category, turn) of a ``+<category>@<turn>`` reference, or None for anything else."""
+    m = NEW_REF.fullmatch(ref) if ref else None
+    return (m[1], int(m[2])) if m else None
+
+
+def _object_ref(v: str) -> str:
+    if v in WALLS:
+        raise ValueError(f"{v!r} is a wall, not an object")
+    if not (NEW_REF.fullmatch(v) or OBJECT_ID.fullmatch(v)):
+        raise ValueError(f"{v!r} is neither an object id nor a +<category>@<turn> reference")
+    return v
+
+
+def _anchor_ref(v: str) -> str:
+    return v if v in WALLS else _object_ref(v)
+
+
+ObjectRef = Annotated[str, AfterValidator(_object_ref)]
+AnchorRef = Annotated[str, AfterValidator(_anchor_ref)]
+Predicate = Relation | Literal["exists", "absent", "takes_place_of"]
+
+
+class _Gold(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Constraint(_Gold):
+    id: str = Field(min_length=1)
+    kind: Literal["edit", "preserve", "forbid"]
+    predicate: Predicate
+    subject: ObjectRef  # object id or "+<category>@<turn>"
+    anchor: AnchorRef | None = None  # object ref, wall name, or None
+    delta: float | None = None  # away_from / toward only
+
+
+class GoldTurn(_Gold):
+    turn_idx: int
+    targets: list[ObjectRef]
+    constraints: list[Constraint] = []
+    ends: list[str] = []
+    undoes: int | None = None
+
+
+class GoldDialogue(_Gold):
+    dialogue_id: str
+    turns: list[GoldTurn]
+
+
+GOLD_DIR = "gold"  # <tasks>/gold/gold_<dialogue_id>.json
+ORACLE_DIR = "oracle"  # <tasks>/oracle/<dialogue_id>.oracle.json
+
+
+def gold_path(tasks_dir: Path, dialogue_id: str) -> Path:
+    return tasks_dir / GOLD_DIR / f"gold_{dialogue_id}.json"
+
+
+def load_gold(tasks_dir: Path, dialogue_id: str) -> GoldDialogue:
+    return GoldDialogue.model_validate_json(gold_path(tasks_dir, dialogue_id).read_text("utf-8"))
+
+
+def load_tasks(tasks_dir: Path) -> list[Task]:
+    return [Task.model_validate_json(p.read_text("utf-8"))
+            for p in sorted(tasks_dir.glob("*.task.json"))]
+
+
+def _errors(e: ValidationError) -> list[str]:
+    return [f"{'.'.join(str(x) for x in err['loc']) or '(file)'}: {err['msg']}"
+            for err in e.errors()]
+
+
+# ------------------------------------------------------------------ check-gold (sections 3, 8)
+
+
+def check_gold(task: Task, gold: GoldDialogue) -> list[str]:
+    """Every format and authoring-rule problem of one gold file against its task."""
+    problems: list[str] = []
+    did = task.dialogue.id
+    if gold.dialogue_id != did:
+        problems.append(f"dialogue_id {gold.dialogue_id!r} does not match the task's {did!r}")
+    want = [t.idx for t in task.dialogue.turns]
+    got = [g.turn_idx for g in gold.turns]
+    if got != want:
+        problems.append(f"turn_idx {got}: needs one gold turn per dialogue turn, {want} in order")
+    start = {o.id: o for o in task.scene.objects}
+    catalogue = {e.category for e in task.catalogue}
+    types = {t.idx: t.type for t in task.dialogue.turns}
+    undo_turns = {g.turn_idx for g in gold.turns if g.undoes is not None}
+
+    def ref_problem(ref: str, t: int) -> str | None:
+        new = parse_new_ref(ref)
+        if new is None:
+            return None if ref in start else f"{ref!r} is not an object of the starting scene"
+        cat, k = new
+        if cat not in catalogue:
+            return f"{ref}: category {cat!r} is not in the catalogue"
+        if k not in types:
+            return f"{ref}: turn {k} is not a turn of the dialogue"
+        if k > t:
+            return f"{ref}: refers to turn {k}, later than its use in turn {t}"
+        return None
+
+    def anchor_kind(ref: str) -> str | None:
+        if ref in WALLS:
+            return "wall"
+        new = parse_new_ref(ref)
+        cat = new[0] if new else (start[ref].category if ref in start else None)
+        return cat if cat in FRONTLESS else None
+
+    earlier: set[str] = set()  # constraint ids of earlier turns
+    for g in gold.turns:
+        t = g.turn_idx
+        at = f"turn {t}"
+        for ref in g.targets:
+            if (msg := ref_problem(ref, t)) is not None:
+                problems.append(f"{at}: target {msg}")
+        for ref in sorted({r for r in g.targets if g.targets.count(r) > 1}):
+            why = ("at most one new object per category per turn" if parse_new_ref(ref)
+                   else "listed more than once")
+            problems.append(f"{at}: target {ref} appears {g.targets.count(ref)} times ({why})")
+        this_turn: set[str] = set()
+        for c in g.constraints:
+            where = f"{at}, {c.id}"
+            if c.id in earlier or c.id in this_turn:
+                problems.append(f"{where}: constraint id is not unique in the dialogue")
+            this_turn.add(c.id)
+            for role, ref in (("subject", c.subject), ("anchor", c.anchor)):
+                if ref is not None and ref not in WALLS and (msg := ref_problem(ref, t)):
+                    problems.append(f"{where}: {role} {msg}")
+            if c.predicate in ("exists", "absent"):
+                if c.anchor is not None:
+                    problems.append(f"{where}: {c.predicate} takes no anchor")
+            elif c.predicate == "against_wall":
+                if c.anchor is not None and c.anchor not in WALLS:
+                    problems.append(f"{where}: against_wall needs a wall or null as anchor")
+            elif c.anchor is None:
+                problems.append(f"{where}: {c.predicate} needs an anchor")
+            elif c.predicate == "takes_place_of" and c.anchor in WALLS:
+                problems.append(f"{where}: takes_place_of needs an object as anchor")
+            if c.delta is not None:
+                if c.predicate not in RELATIVE:
+                    problems.append(f"{where}: delta is only for away_from and toward")
+                elif c.delta <= 0:
+                    problems.append(f"{where}: delta must be positive")
+            if c.predicate in DIRECTIONAL and c.anchor is not None:
+                if (kind := anchor_kind(c.anchor)) is not None:
+                    problems.append(f"{where}: {c.predicate} must not use a {kind} as anchor "
+                                    "(authoring rule 4)")
+        for e in g.ends:
+            if e not in earlier:
+                problems.append(f"{at}: ends {e!r}, which is not a constraint of an earlier turn")
+        if g.undoes is not None:
+            if not 0 <= g.undoes < t:
+                problems.append(f"{at}: undoes {g.undoes}, which is not an earlier turn")
+            elif g.undoes in undo_turns:
+                problems.append(f"{at}: undoes turn {g.undoes}, itself an undo turn")
+        kind = types.get(t)
+        if kind == "undo" and g.undoes is None:
+            problems.append(f"{at}: the turn's type is undo but the gold has no undoes")
+        if kind is not None and kind != "undo" and g.undoes is not None:
+            problems.append(f"{at}: undoes is set but the turn's type is {kind}")
+        earlier |= this_turn
+
+    ph = physical(task.room, task.scene)
+    problems += [f"starting scene: {a} and {b} collide" for a, b in ph.collisions]
+    problems += [f"starting scene: {o} is outside the room" for o in ph.out_of_bounds]
+    problems += [f"starting scene: door {d} is blocked" for d in ph.blocked_doors]
+    return problems
+
+
+def check_gold_dir(tasks_dir: Path) -> tuple[int, list[str]]:
+    """Check every task's gold file. Returns the number of task files and all problems."""
+    problems: list[str] = []
+    paths = sorted(tasks_dir.glob("*.task.json"))
+    ids: set[str] = set()
+    for path in paths:
+        try:
+            task = Task.model_validate_json(path.read_text("utf-8"))
+        except ValidationError as e:
+            problems += [f"{path}: {m}" for m in _errors(e)]
+            continue
+        ids.add(task.dialogue.id)
+        gp = gold_path(tasks_dir, task.dialogue.id)
+        if not gp.exists():
+            problems.append(f"{gp}: missing (needed by {path.name})")
+            continue
+        try:
+            gold = GoldDialogue.model_validate_json(gp.read_text("utf-8"))
+        except ValidationError as e:
+            problems += [f"{gp}: {m}" for m in _errors(e)]
+            continue
+        problems += [f"{gp}: {m}" for m in check_gold(task, gold)]
+    for gp in sorted((tasks_dir / GOLD_DIR).glob("gold_*.json")):
+        if gp.name.removeprefix("gold_").removesuffix(".json") not in ids:
+            problems.append(f"{gp}: no task file for this dialogue")
+    return len(paths), problems
+
+
+# ------------------------------------------------------------------ CLI
+
+
+def _check_gold_cmd(tasks_dir: Path) -> int:
+    n, problems = check_gold_dir(tasks_dir)
+    if n == 0:
+        print(f"no *.task.json files in {tasks_dir}")
+        return 1
+    for p in problems:
+        print(p)
+    print(f"{n} task files checked, {len(problems)} problems")
+    return 1 if problems else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="c5.evaluate", description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="command", required=True)
+    cg = sub.add_parser("check-gold", help="validate every gold file against its task")
+    cg.add_argument("--tasks-dir", type=Path, default=Path("tasks"))
+    args = p.parse_args(argv)
+    return _check_gold_cmd(args.tasks_dir)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
