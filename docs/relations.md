@@ -68,5 +68,17 @@ never declares them.
 | Check | Threshold |
 |---|---|
 | collision | interpenetration **> 0.02 m** between any two boxes |
-| bounds | any corner outside the room by more than **0.01 m** |
-| door path | a **0.80 m** wide path on a **0.05 m** grid. A door's start point is **0.50 m** into the room from the door's centre, along the wall's inward normal. A door is blocked when the walkable region at its start point is not part of the largest walkable region |
+| bounds | any corner more than **0.01 m** outside the room, measured as the straight-line distance from the corner to the room |
+| door path | a **0.80 m** wide path on a **0.05 m** grid (details below) |
+
+Door path in detail:
+- The grid has a point every **0.05 m** in x and z, starting at the room's corner origin, with
+  points on the walls included.
+- A grid point is walkable when it is at least **0.40 m** (half the path width) from every wall
+  and from every box, measured as the shortest distance to the box's footprint.
+- Walkable points connect to their four neighbours (north, south, east, west).
+- A door's start point is **0.50 m** into the room from the door's centre, along the wall's
+  inward normal, snapped to the nearest grid point.
+- A door is blocked when its start point is not walkable, or when the region it belongs to is
+  smaller than the largest walkable region. Equal-largest regions both count as largest.
+- Consequence: a door whose centre is less than 0.40 m from a room corner is always blocked.
