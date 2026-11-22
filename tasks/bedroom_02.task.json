@@ -25,7 +25,7 @@
     "split": "dev",
     "turns": [
       {"idx": 0, "text": "Put the chair against the south wall.", "type": "simple"},
-      {"idx": 1, "text": "Move it a good bit further from the east wall.", "type": "correction"},
+      {"idx": 1, "text": "Move it 30 cm further from the east wall.", "type": "correction"},
       {"idx": 2, "text": "Swap the chair and the nightstand.", "type": "swap"},
       {"idx": 3, "text": "Remove the wardrobe.", "type": "delete"}
     ]
