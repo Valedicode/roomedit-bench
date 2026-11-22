@@ -9,7 +9,8 @@
       {"turn_idx": 1, "targets": ["chair_1"],
        "constraints": [
          {"id": "c3", "kind": "edit", "predicate": "away_from", "subject": "chair_1", "anchor": "shelf_1"}
-       ]},
+       ],
+       "ends": ["c1"]},
       {"turn_idx": 2, "targets": ["chair_1", "plant_1"],
        "constraints": [
          {"id": "c4", "kind": "edit", "predicate": "takes_place_of", "subject": "chair_1", "anchor": "plant_1"},

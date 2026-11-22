@@ -8,7 +8,8 @@
       {"turn_idx": 1, "targets": ["chair_1"],
        "constraints": [
          {"id": "c2", "kind": "edit", "predicate": "away_from", "subject": "chair_1", "anchor": "sideboard_1"}
-       ]},
+       ],
+       "ends": ["c1"]},
       {"turn_idx": 2, "targets": ["chair_1"],
        "constraints": [
          {"id": "c3", "kind": "edit", "predicate": "facing", "subject": "chair_1", "anchor": "dining_table_1"}
