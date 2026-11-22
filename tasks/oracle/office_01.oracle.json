@@ -1,0 +1,72 @@
+{
+  "dialogue_id": "office_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_1",
+            "x": 2.25,
+            "z": 0.35,
+            "yaw_deg": null
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_1",
+            "relation": "beside",
+            "anchor": "desk_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "actions": [
+          {
+            "op": "rotate",
+            "obj": "chair_1",
+            "category": null,
+            "relation": "facing",
+            "anchor": "desk_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "actions": [
+          {
+            "op": "add",
+            "obj": "lamp_1",
+            "category": "lamp",
+            "relation": "near",
+            "anchor": "desk_1",
+            "amount": null
+          }
+        ]
+      }
+    }
+  ]
+}
