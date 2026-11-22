@@ -1,0 +1,65 @@
+{
+  "dialogue_id": "living_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "actions": [
+          {
+            "op": "rotate",
+            "obj": "armchair_1",
+            "category": null,
+            "relation": "facing",
+            "anchor": "tv_stand_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "round_table_1",
+            "category": null,
+            "relation": "in_front_of",
+            "anchor": "sofa_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "actions": [
+          {
+            "op": "nudge",
+            "obj": "round_table_1",
+            "category": null,
+            "relation": "toward",
+            "anchor": "armchair_1",
+            "amount": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "actions": [
+          {
+            "op": "delete",
+            "obj": "round_table_1",
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    }
+  ]
+}
