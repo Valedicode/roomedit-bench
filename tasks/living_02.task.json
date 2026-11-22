@@ -1,0 +1,36 @@
+{
+  "room": {
+    "id": "living_room",
+    "width": 5.0,
+    "depth": 5.0,
+    "doors": [
+      {"id": "door_1", "wall": "south", "offset": 3.8, "width": 0.9},
+      {"id": "door_2", "wall": "west", "offset": 2.5, "width": 0.9}
+    ]
+  },
+  "scene": {
+    "room_id": "living_room",
+    "version": 0,
+    "objects": [
+      {"id": "sofa_1", "category": "sofa", "x": 2.5, "z": 0.45, "yaw_deg": 0, "width": 2.0, "depth": 0.9},
+      {"id": "tv_stand_1", "category": "tv_stand", "x": 2.0, "z": 4.775, "yaw_deg": 180, "width": 1.6, "depth": 0.45},
+      {"id": "armchair_1", "category": "armchair", "x": 4.2, "z": 2.0, "yaw_deg": 270, "width": 0.9, "depth": 0.9},
+      {"id": "round_table_1", "category": "round_table", "x": 0.6, "z": 1.2, "yaw_deg": 0, "width": 0.8, "depth": 0.8}
+    ]
+  },
+  "catalogue": [
+    {"category": "lamp", "width": 0.3, "depth": 0.3},
+    {"category": "round_table", "width": 0.8, "depth": 0.8}
+  ],
+  "dialogue": {
+    "id": "living_02",
+    "room_id": "living_room",
+    "split": "dev",
+    "turns": [
+      {"idx": 0, "text": "Swap the armchair and the round table.", "type": "swap"},
+      {"idx": 1, "text": "Add a lamp near the sofa, but not in front of the sofa.", "type": "constraint"},
+      {"idx": 2, "text": "Undo that.", "type": "undo"},
+      {"idx": 3, "text": "Put the armchair against the west wall.", "type": "simple"}
+    ]
+  }
+}
