@@ -1,0 +1,21 @@
+{
+    "dialogue_id": "living_01",
+    "turns": [
+      {"turn_idx": 0, "targets": ["armchair_1"],
+       "constraints": [
+         {"id": "c1", "kind": "edit", "predicate": "facing", "subject": "armchair_1", "anchor": "tv_stand_1"}
+       ]},
+      {"turn_idx": 1, "targets": ["round_table_1"],
+       "constraints": [
+         {"id": "c2", "kind": "edit", "predicate": "in_front_of", "subject": "round_table_1", "anchor": "sofa_1"}
+       ]},
+      {"turn_idx": 2, "targets": ["round_table_1"],
+       "constraints": [
+         {"id": "c3", "kind": "edit", "predicate": "toward", "subject": "round_table_1", "anchor": "armchair_1"}
+       ]},
+      {"turn_idx": 3, "targets": ["round_table_1"],
+       "constraints": [
+         {"id": "c4", "kind": "edit", "predicate": "absent", "subject": "round_table_1"}
+       ]}
+    ]
+  }
