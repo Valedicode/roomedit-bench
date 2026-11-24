@@ -118,6 +118,18 @@ def test_rotate_facing_and_amount():
     assert get(turned, "chair").yaw_deg == pytest.approx(30)
 
 
+def test_rotate_facing_keeps_the_yaw_when_facing_already_holds():
+    # 11 degrees off the bed, inside the facing tolerance: no turn, so against_wall still holds
+    room = Room(id="r", width=5, depth=4.5, doors=[])
+    bed = box("bed", 2.4, 1.0, w=1.6, d=2.0, cat="bed")
+    chair = box("chair", 3.0, 4.05, yaw=180, w=0.9, d=0.9)
+    before, after = solved(act("rotate", "chair", "facing", "bed"), chair, bed, room=room)
+    assert get(after, "chair") == chair
+    keep = [RelationClaim(subject="chair", relation="against_wall", anchor="south")]
+    sol = sv.solve(room, before, act("rotate", "chair", "facing", "bed"), CATALOGUE, keep=keep)
+    assert sol.scene is not None and get(sol.scene, "chair") == chair
+
+
 @pytest.mark.parametrize(("relation", "amount", "expect"), [
     ("away_from", None, 0.10), ("away_from", 0.30, 0.30), ("toward", 0.20, -0.20)])
 def test_nudge_relative_to_object(relation, amount, expect):
