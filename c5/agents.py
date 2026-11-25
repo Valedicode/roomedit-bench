@@ -65,7 +65,7 @@ viewer's.
 - near: the gap between the edges of a and b is less than 0.50 m.
 - left_of, right_of, in_front_of, behind: a's centre lies within 45° of b's left, right, front \
 or back direction. Exactly 45° counts as left_of or right_of.
-- beside: left_of or right_of, and near.
+- beside: left_of or right_of, and near. "Next to" in an instruction means beside.
 - facing: a's front points within 15° of b's centre. For a wall, aim at the middle of that wall.
 - against_wall: a's back edge is within 0.05 m of a wall and a faces straight into the room \
 (within 5°). The anchor is a wall name, or null for whichever wall is closest.
