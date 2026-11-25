@@ -154,6 +154,46 @@ def test_provider_pin_is_sent_with_no_fallback_and_the_server_is_recorded(schema
     assert comp.provider == "DeepInfra"
 
 
+class StatusError(Exception):
+    def __init__(self, status_code):
+        super().__init__(f"error {status_code}")
+        self.status_code = status_code
+
+
+def flaky_openrouter(errors):
+    """Raises the given errors in turn, then answers."""
+    pending = list(errors)
+
+    def create(**kw):
+        if pending:
+            raise pending.pop(0)
+        return fake_openrouter({}).chat.completions.create(**kw)
+
+    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+
+def test_rate_limits_and_server_errors_are_retried_after_a_wait(schema):
+    waits = []
+    backend = OpenRouterBackend(client=flaky_openrouter([StatusError(429), StatusError(502)]),
+                                retry_waits=(1.0, 2.0, 3.0), sleep=waits.append)
+    assert backend.complete("m", MSGS, schema, 0.0, 1).text == "{}"
+    assert waits == [1.0, 2.0]
+
+
+def test_bad_requests_fail_at_once_and_retries_run_out(schema):
+    waits = []
+    backend = OpenRouterBackend(client=flaky_openrouter([StatusError(400)]),
+                                retry_waits=(1.0,), sleep=waits.append)
+    with pytest.raises(StatusError):
+        backend.complete("m", MSGS, schema, 0.0, 1)
+    assert waits == []
+    backend = OpenRouterBackend(client=flaky_openrouter([StatusError(429)] * 3),
+                                retry_waits=(1.0, 2.0), sleep=waits.append)
+    with pytest.raises(StatusError):
+        backend.complete("m", MSGS, schema, 0.0, 1)
+    assert waits == [1.0, 2.0]
+
+
 def test_provider_is_stored_in_the_cache_and_ledger(tmp_path, schema):
     backend = OpenRouterBackend(client=fake_openrouter({}), provider_pin="deepinfra/fp8")
     c = client(tmp_path, backend)
