@@ -27,6 +27,8 @@ from pydantic import BaseModel
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_CACHE_PATH = Path("runs") / "llm_cache.sqlite"
+# Waits (seconds) before each retry of a rate-limited (429), server-side (5xx) or dropped call.
+RETRY_WAITS = (2.0, 5.0, 10.0, 20.0, 40.0, 60.0)
 
 Messages = list[dict[str, str]]
 
@@ -117,12 +119,19 @@ class OpenRouterBackend:
     ``provider_pin`` (an OpenRouter provider slug or tag such as ``deepinfra/fp8``) sends every
     call to that one provider and forbids fallback, so a call fails rather than being served by
     another company. ``None`` leaves routing to OpenRouter.
+
+    A call that is rate limited (429), fails on the server side (5xx) or loses its connection is
+    retried after each wait in ``retry_waits``; only the final answer reaches the cache and log.
+    Any other error (e.g. 400) is raised at once.
     """
 
     def __init__(
-        self, api_key: str | None = None, client: Any = None, provider_pin: str | None = None
+        self, api_key: str | None = None, client: Any = None, provider_pin: str | None = None,
+        retry_waits: tuple[float, ...] = RETRY_WAITS, sleep: Any = time.sleep,
     ) -> None:
         self.provider_pin = provider_pin or None
+        self.retry_waits = tuple(retry_waits)
+        self.sleep = sleep
         if client is None:
             from openai import OpenAI
 
@@ -138,7 +147,7 @@ class OpenRouterBackend:
         routing: dict[str, Any] = {"require_parameters": True}
         if self.provider_pin:
             routing |= {"order": [self.provider_pin], "allow_fallbacks": False}
-        resp = self.client.chat.completions.create(
+        resp = self._create(
             model=model,
             messages=messages,
             temperature=temperature,
@@ -160,6 +169,24 @@ class OpenRouterBackend:
             cost=float(getattr(usage, "cost", 0.0) or 0.0),
             provider=str(served_by) if served_by else None,
         )
+
+
+    def _create(self, **kw: Any) -> Any:
+        for wait in (*self.retry_waits, None):
+            try:
+                return self.client.chat.completions.create(**kw)
+            except Exception as e:
+                if wait is None or not _retryable(e):
+                    raise
+                self.sleep(wait)
+
+
+def _retryable(e: Exception) -> bool:
+    """Rate limit, server error or a dropped connection; never a bad request."""
+    status = getattr(e, "status_code", None)
+    if isinstance(status, int):
+        return status == 429 or status >= 500
+    return type(e).__name__ in ("APIConnectionError", "APITimeoutError")
 
 
 class FakeModel:
