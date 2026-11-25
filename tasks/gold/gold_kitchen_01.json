@@ -1,0 +1,115 @@
+{
+  "dialogue_id": "kitchen_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "chair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "chair_1",
+          "anchor": "dining_table_1"
+        },
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "right_of",
+          "subject": "chair_1",
+          "anchor": "dining_table_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "chair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "chair_1",
+          "anchor": "dining_table_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "shelf_1"
+      ],
+      "constraints": [
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "against_wall",
+          "subject": "shelf_1",
+          "anchor": "south"
+        },
+        {
+          "id": "c5",
+          "kind": "forbid",
+          "predicate": "near",
+          "subject": "shelf_1",
+          "anchor": "lamp_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "shelf_1"
+      ],
+      "constraints": [
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "against_wall",
+          "subject": "shelf_1",
+          "anchor": "east"
+        }
+      ],
+      "ends": [
+        "c4"
+      ]
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "+chair@4"
+      ],
+      "constraints": [
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+chair@4",
+          "anchor": null
+        },
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+chair@4",
+          "anchor": "dining_table_1"
+        },
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "left_of",
+          "subject": "+chair@4",
+          "anchor": "dining_table_1"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}

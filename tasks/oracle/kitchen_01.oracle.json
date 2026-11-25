@@ -1,0 +1,103 @@
+{
+  "dialogue_id": "kitchen_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "chair_1",
+            "category": null,
+            "relation": "near",
+            "anchor": "dining_table_1",
+            "amount": null
+          },
+          {
+            "op": "move",
+            "obj": "chair_1",
+            "category": null,
+            "relation": "right_of",
+            "anchor": "dining_table_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "actions": [
+          {
+            "op": "rotate",
+            "obj": "chair_1",
+            "category": null,
+            "relation": "facing",
+            "anchor": "dining_table_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "shelf_1",
+            "x": 3.05,
+            "z": 4.825,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "shelf_1",
+            "relation": "against_wall",
+            "anchor": "south"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "shelf_1",
+            "category": null,
+            "relation": "against_wall",
+            "anchor": "east",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "actions": [
+          {
+            "op": "add",
+            "obj": "chair_5",
+            "category": "chair",
+            "relation": "near",
+            "anchor": "dining_table_1",
+            "amount": null
+          },
+          {
+            "op": "move",
+            "obj": "chair_5",
+            "category": null,
+            "relation": "left_of",
+            "anchor": "dining_table_1",
+            "amount": null
+          }
+        ]
+      }
+    }
+  ]
+}
