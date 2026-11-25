@@ -16,7 +16,8 @@ Per op:
 * ``move(obj, relation, anchor)``: grid search; away_from/toward are handled as a nudge.
 * ``nudge(obj, away_from|toward, anchor, amount)``: step along the anchor-to-object direction (or
   the wall normal) until the distance changed by max(amount, RELATIVE_DELTA_M).
-* ``rotate(obj, facing, anchor)`` faces the anchor exactly; ``rotate(obj, amount)`` adds degrees;
+* ``rotate(obj, facing, anchor)`` keeps the current yaw if facing already holds, otherwise faces
+  the anchor exactly; ``rotate(obj, amount)`` adds degrees;
   ``rotate(obj, against_wall)`` is handled as a move. A rotate turns in place when the turned
   object fits there; otherwise it takes the smallest move (same candidate order) that lets it
   turn, since a turn swings the corners out and can collide with a neighbour it touched.
@@ -138,8 +139,11 @@ def _candidates(
         pts = np.vstack([_grid(room), [[box.x, box.z]]])
         target = _target_point(anchor, room) if anchor is not None else None
         for x, z in pts:
-            yaw = _facing_yaw(x, z, target) if relation == "facing" else ref_yaw
-            rows.append((x, z, yaw))
+            rows.append((x, z, ref_yaw))
+            if relation == "facing":
+                # Keeping the current yaw comes first where facing already holds within its
+                # tolerance; turning exactly to the anchor would break e.g. a kept against_wall.
+                rows.append((x, z, _facing_yaw(x, z, target)))
     keyed = sorted(
         (
             math.hypot(x - ref[0], z - ref[1]), _yaw_diff(yaw, ref_yaw), round(x, 6), round(z, 6),
