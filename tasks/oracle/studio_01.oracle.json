@@ -1,0 +1,104 @@
+{
+  "dialogue_id": "studio_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "nightstand_1",
+            "category": null,
+            "relation": "right_of",
+            "anchor": "bed_1",
+            "amount": null
+          },
+          {
+            "op": "move",
+            "obj": "nightstand_1",
+            "category": null,
+            "relation": "near",
+            "anchor": "bed_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "bench_1",
+            "category": null,
+            "relation": "in_front_of",
+            "anchor": "bed_1",
+            "amount": null
+          },
+          {
+            "op": "move",
+            "obj": "bench_1",
+            "category": null,
+            "relation": "near",
+            "anchor": "bed_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "armchair_1",
+            "category": null,
+            "relation": "against_wall",
+            "anchor": "south",
+            "amount": null
+          },
+          {
+            "op": "rotate",
+            "obj": "armchair_1",
+            "category": null,
+            "relation": "facing",
+            "anchor": "bed_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "actions": [
+          {
+            "op": "add",
+            "obj": "plant_2",
+            "category": "plant",
+            "relation": "beside",
+            "anchor": "armchair_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    }
+  ]
+}

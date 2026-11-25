@@ -1,0 +1,45 @@
+{
+  "room": {
+    "id": "lounge_room",
+    "width": 6.0,
+    "depth": 4.5,
+    "doors": [{"id": "door_1", "wall": "west", "offset": 3.0, "width": 0.9}]
+  },
+  "scene": {
+    "room_id": "lounge_room",
+    "version": 0,
+    "objects": [
+      {"id": "dining_table_1", "category": "dining_table", "x": 1.4, "z": 1.5, "yaw_deg": 0, "width": 1.4, "depth": 0.8},
+      {"id": "chair_1", "category": "chair", "x": 1.05, "z": 0.8, "yaw_deg": 0, "width": 0.5, "depth": 0.5},
+      {"id": "chair_2", "category": "chair", "x": 1.75, "z": 0.8, "yaw_deg": 0, "width": 0.5, "depth": 0.5},
+      {"id": "chair_3", "category": "chair", "x": 1.05, "z": 2.2, "yaw_deg": 180, "width": 0.5, "depth": 0.5},
+      {"id": "chair_4", "category": "chair", "x": 1.75, "z": 2.2, "yaw_deg": 180, "width": 0.5, "depth": 0.5},
+      {"id": "sideboard_1", "category": "sideboard", "x": 1.4, "z": 4.275, "yaw_deg": 180, "width": 1.2, "depth": 0.45},
+      {"id": "shelf_1", "category": "shelf", "x": 2.9, "z": 0.175, "yaw_deg": 0, "width": 0.9, "depth": 0.35},
+      {"id": "tv_stand_1", "category": "tv_stand", "x": 4.2, "z": 0.225, "yaw_deg": 0, "width": 1.6, "depth": 0.45},
+      {"id": "sofa_1", "category": "sofa", "x": 4.2, "z": 4.05, "yaw_deg": 180, "width": 2.0, "depth": 0.9},
+      {"id": "round_table_1", "category": "round_table", "x": 4.2, "z": 2.3, "yaw_deg": 0, "width": 0.8, "depth": 0.8},
+      {"id": "armchair_1", "category": "armchair", "x": 5.55, "z": 2.0, "yaw_deg": 270, "width": 0.9, "depth": 0.9},
+      {"id": "armchair_2", "category": "armchair", "x": 2.9, "z": 1.2, "yaw_deg": 0, "width": 0.9, "depth": 0.9},
+      {"id": "lamp_1", "category": "lamp", "x": 2.9, "z": 4.25, "yaw_deg": 0, "width": 0.3, "depth": 0.3},
+      {"id": "plant_1", "category": "plant", "x": 5.7, "z": 4.2, "yaw_deg": 0, "width": 0.4, "depth": 0.4}
+    ]
+  },
+  "catalogue": [
+    {"category": "chair", "width": 0.5, "depth": 0.5},
+    {"category": "lamp", "width": 0.3, "depth": 0.3},
+    {"category": "plant", "width": 0.4, "depth": 0.4}
+  ],
+  "dialogue": {
+    "id": "lounge_01",
+    "room_id": "lounge_room",
+    "split": "test",
+    "turns": [
+      {"idx": 0, "text": "Move the dining chair nearest the door next to the sideboard.", "type": "simple"},
+      {"idx": 1, "text": "Turn the armchair by the east wall to face the sofa.", "type": "simple"},
+      {"idx": 2, "text": "Put the dining chair you moved next to the sofa instead.", "type": "reference"},
+      {"idx": 3, "text": "Swap the two armchairs.", "type": "swap"},
+      {"idx": 4, "text": "Move the plant to the north-west corner.", "type": "simple"}
+    ]
+  }
+}
