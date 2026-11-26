@@ -1,0 +1,110 @@
+{
+  "dialogue_id": "shared_office_03",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "cabinet_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "against_wall",
+          "subject": "cabinet_1",
+          "anchor": "south"
+        },
+        {
+          "id": "c2",
+          "kind": "forbid",
+          "predicate": "near",
+          "subject": "cabinet_1",
+          "anchor": "plant_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "+chair@1"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+chair@1",
+          "anchor": null
+        },
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "against_wall",
+          "subject": "+chair@1",
+          "anchor": "west"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "+chair@1"
+      ],
+      "constraints": [
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "+chair@1",
+          "anchor": "chair_4"
+        }
+      ],
+      "ends": [
+        "c4"
+      ]
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "+chair@1"
+      ],
+      "constraints": [
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+chair@1",
+          "anchor": "shelf_1"
+        }
+      ],
+      "ends": [
+        "c5"
+      ]
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "+chair@4"
+      ],
+      "constraints": [
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+chair@4",
+          "anchor": null
+        },
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+chair@4",
+          "anchor": "+chair@1"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}
