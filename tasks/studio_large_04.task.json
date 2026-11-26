@@ -1,0 +1,178 @@
+{
+  "room": {
+    "id": "studio_large",
+    "width": 6.0,
+    "depth": 5.0,
+    "doors": [
+      {
+        "id": "door_1",
+        "wall": "south",
+        "offset": 1.0,
+        "width": 0.9
+      }
+    ]
+  },
+  "scene": {
+    "room_id": "studio_large",
+    "objects": [
+      {
+        "id": "bed_1",
+        "category": "bed",
+        "x": 4.95,
+        "z": 1.75,
+        "yaw_deg": 270.0,
+        "width": 1.6,
+        "depth": 2.0
+      },
+      {
+        "id": "nightstand_1",
+        "category": "nightstand",
+        "x": 5.75,
+        "z": 0.4,
+        "yaw_deg": 270.0,
+        "width": 0.45,
+        "depth": 0.4
+      },
+      {
+        "id": "sofa_1",
+        "category": "sofa",
+        "x": 0.5,
+        "z": 2.65,
+        "yaw_deg": 90.0,
+        "width": 2.0,
+        "depth": 0.9
+      },
+      {
+        "id": "tv_stand_1",
+        "category": "tv_stand",
+        "x": 2.45,
+        "z": 2.8,
+        "yaw_deg": 270.0,
+        "width": 1.6,
+        "depth": 0.45
+      },
+      {
+        "id": "round_table_1",
+        "category": "round_table",
+        "x": 1.95,
+        "z": 0.65,
+        "yaw_deg": 0.0,
+        "width": 0.8,
+        "depth": 0.8
+      },
+      {
+        "id": "chair_1",
+        "category": "chair",
+        "x": 1.7,
+        "z": 1.45,
+        "yaw_deg": 165.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "chair_2",
+        "category": "chair",
+        "x": 2.5,
+        "z": 1.25,
+        "yaw_deg": 225.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "desk_1",
+        "category": "desk",
+        "x": 3.25,
+        "z": 0.35,
+        "yaw_deg": 0.0,
+        "width": 1.2,
+        "depth": 0.6
+      },
+      {
+        "id": "chair_3",
+        "category": "chair",
+        "x": 3.35,
+        "z": 1.25,
+        "yaw_deg": 180.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "wardrobe_1",
+        "category": "wardrobe",
+        "x": 2.65,
+        "z": 4.7,
+        "yaw_deg": 180.0,
+        "width": 1.0,
+        "depth": 0.6
+      },
+      {
+        "id": "plant_1",
+        "category": "plant",
+        "x": 0.55,
+        "z": 0.3,
+        "yaw_deg": 0.0,
+        "width": 0.4,
+        "depth": 0.4
+      },
+      {
+        "id": "lamp_1",
+        "category": "lamp",
+        "x": 5.4,
+        "z": 0.25,
+        "yaw_deg": 0.0,
+        "width": 0.3,
+        "depth": 0.3
+      }
+    ],
+    "version": 0
+  },
+  "catalogue": [
+    {
+      "category": "chair",
+      "width": 0.5,
+      "depth": 0.5
+    },
+    {
+      "category": "lamp",
+      "width": 0.3,
+      "depth": 0.3
+    },
+    {
+      "category": "plant",
+      "width": 0.4,
+      "depth": 0.4
+    }
+  ],
+  "dialogue": {
+    "id": "studio_large_04",
+    "room_id": "studio_large",
+    "split": "test",
+    "turns": [
+      {
+        "idx": 0,
+        "text": "Move the round table to the east side of the wardrobe.",
+        "type": "simple"
+      },
+      {
+        "idx": 1,
+        "text": "Put the round table next to the TV stand.",
+        "type": "simple"
+      },
+      {
+        "idx": 2,
+        "text": "Swap the chair that is by the bed and the chair that is by the sofa.",
+        "type": "swap"
+      },
+      {
+        "idx": 3,
+        "text": "Undo the last change.",
+        "type": "undo"
+      },
+      {
+        "idx": 4,
+        "text": "Add a plant in the north-east corner.",
+        "type": "add"
+      }
+    ]
+  }
+}
