@@ -1,0 +1,102 @@
+{
+  "dialogue_id": "kitchen_02",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "plant_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "plant_1",
+          "anchor": "fridge_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "chair_4"
+      ],
+      "constraints": [
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "chair_4",
+          "anchor": "plant_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "chair_4"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "chair_4",
+          "anchor": "counter_1"
+        }
+      ],
+      "ends": [
+        "c2"
+      ]
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "chair_4"
+      ],
+      "constraints": [
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "toward",
+          "subject": "chair_4",
+          "anchor": "east"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "lamp_1",
+        "+plant@4"
+      ],
+      "constraints": [
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "lamp_1",
+          "anchor": null
+        },
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+plant@4",
+          "anchor": null
+        },
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+plant@4",
+          "anchor": "sideboard_1"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}

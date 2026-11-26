@@ -1,0 +1,42 @@
+{
+  "room": {
+    "id": "kitchen_room",
+    "width": 4.0,
+    "depth": 5.0,
+    "doors": [{"id": "door_1", "wall": "east", "offset": 1.0, "width": 0.9}]
+  },
+  "scene": {
+    "room_id": "kitchen_room",
+    "version": 0,
+    "objects": [
+      {"id": "counter_1", "category": "counter", "x": 1.4, "z": 0.3, "yaw_deg": 0, "width": 2.4, "depth": 0.6},
+      {"id": "fridge_1", "category": "fridge", "x": 0.35, "z": 1.2, "yaw_deg": 90, "width": 0.7, "depth": 0.7},
+      {"id": "dining_table_1", "category": "dining_table", "x": 2.0, "z": 3.0, "yaw_deg": 0, "width": 1.4, "depth": 0.9},
+      {"id": "chair_1", "category": "chair", "x": 1.65, "z": 2.25, "yaw_deg": 0, "width": 0.5, "depth": 0.5},
+      {"id": "chair_2", "category": "chair", "x": 2.35, "z": 2.25, "yaw_deg": 0, "width": 0.5, "depth": 0.5},
+      {"id": "chair_3", "category": "chair", "x": 1.65, "z": 3.75, "yaw_deg": 180, "width": 0.5, "depth": 0.5},
+      {"id": "chair_4", "category": "chair", "x": 2.35, "z": 3.75, "yaw_deg": 180, "width": 0.5, "depth": 0.5},
+      {"id": "shelf_1", "category": "shelf", "x": 0.175, "z": 3.2, "yaw_deg": 90, "width": 0.9, "depth": 0.35},
+      {"id": "sideboard_1", "category": "sideboard", "x": 2.0, "z": 4.775, "yaw_deg": 180, "width": 1.2, "depth": 0.45},
+      {"id": "plant_1", "category": "plant", "x": 3.75, "z": 4.75, "yaw_deg": 0, "width": 0.4, "depth": 0.4},
+      {"id": "lamp_1", "category": "lamp", "x": 0.3, "z": 4.7, "yaw_deg": 0, "width": 0.3, "depth": 0.3}
+    ]
+  },
+  "catalogue": [
+    {"category": "chair", "width": 0.5, "depth": 0.5},
+    {"category": "lamp", "width": 0.3, "depth": 0.3},
+    {"category": "plant", "width": 0.4, "depth": 0.4}
+  ],
+  "dialogue": {
+    "id": "kitchen_02",
+    "room_id": "kitchen_room",
+    "split": "test",
+    "turns": [
+      {"idx": 0, "text": "Move the plant next to the fridge.", "type": "simple"},
+      {"idx": 1, "text": "Move the south-east chair at the table next to the plant.", "type": "simple"},
+      {"idx": 2, "text": "Actually, put it next to the counter instead.", "type": "correction"},
+      {"idx": 3, "text": "Move it a bit closer to the east wall.", "type": "correction"},
+      {"idx": 4, "text": "Remove the lamp and add a plant next to the sideboard.", "type": "add"}
+    ]
+  }
+}

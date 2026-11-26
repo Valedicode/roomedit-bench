@@ -1,0 +1,88 @@
+{
+  "dialogue_id": "kitchen_02",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "plant_1",
+            "category": null,
+            "relation": "beside",
+            "anchor": "fridge_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "chair_4",
+            "category": null,
+            "relation": "beside",
+            "anchor": "plant_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "chair_4",
+            "category": null,
+            "relation": "beside",
+            "anchor": "counter_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "actions": [
+          {
+            "op": "nudge",
+            "obj": "chair_4",
+            "category": null,
+            "relation": "toward",
+            "anchor": "east",
+            "amount": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "actions": [
+          {
+            "op": "delete",
+            "obj": "lamp_1",
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          },
+          {
+            "op": "add",
+            "obj": "plant_2",
+            "category": "plant",
+            "relation": "beside",
+            "anchor": "sideboard_1",
+            "amount": null
+          }
+        ]
+      }
+    }
+  ]
+}
