@@ -1,0 +1,108 @@
+{
+  "dialogue_id": "dining_large_04",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_5",
+            "x": 0.75,
+            "z": 2.2,
+            "yaw_deg": 255.0
+          },
+          {
+            "id": "chair_4",
+            "x": 3.0,
+            "z": 1.6,
+            "yaw_deg": 135.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_2",
+            "x": 0.45,
+            "z": 3.25,
+            "yaw_deg": 330.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_2",
+            "relation": "beside",
+            "anchor": "shelf_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_2",
+            "x": 0.55,
+            "z": 3.35,
+            "yaw_deg": 330.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_2",
+            "relation": "toward",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_2",
+            "x": 0.35,
+            "z": 3.25,
+            "yaw_deg": 330.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_2",
+            "relation": "away_from",
+            "anchor": "east"
+          }
+        ]
+      }
+    }
+  ]
+}
