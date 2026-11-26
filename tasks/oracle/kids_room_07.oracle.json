@@ -1,0 +1,138 @@
+{
+  "dialogue_id": "kids_room_07",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "shelf_1",
+            "x": 1.15,
+            "z": 4.0,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "shelf_1",
+            "relation": "against_wall",
+            "anchor": "south"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_1",
+            "x": 2.65,
+            "z": 2.15,
+            "yaw_deg": 30.5792
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_1",
+            "relation": "near",
+            "anchor": "beanbag_1"
+          },
+          {
+            "subject": "chair_1",
+            "relation": "facing",
+            "anchor": "beanbag_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_1",
+            "x": 1.95,
+            "z": 3.4,
+            "yaw_deg": 105.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "plant_1"
+        ],
+        "intent": [
+          {
+            "subject": "chair_1",
+            "relation": "beside",
+            "anchor": "toy_box_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "lamp_2",
+            "category": "lamp",
+            "x": 3.65,
+            "z": 0.15,
+            "yaw_deg": 0.0,
+            "width": 0.3,
+            "depth": 0.3
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_2",
+            "relation": "near",
+            "anchor": "north"
+          },
+          {
+            "subject": "lamp_2",
+            "relation": "near",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 5,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    }
+  ]
+}

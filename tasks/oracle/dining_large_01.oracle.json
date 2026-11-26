@@ -1,0 +1,131 @@
+{
+  "dialogue_id": "dining_large_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_4",
+            "x": 0.3,
+            "z": 0.5,
+            "yaw_deg": 90.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_4",
+            "relation": "against_wall",
+            "anchor": "west"
+          },
+          {
+            "subject": "chair_4",
+            "relation": "facing",
+            "anchor": "sideboard_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_4",
+            "x": 0.3,
+            "z": 2.3,
+            "yaw_deg": 90.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_4",
+            "relation": "beside",
+            "anchor": "shelf_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_4",
+            "x": 0.3,
+            "z": 0.3,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_4",
+            "relation": "against_wall",
+            "anchor": "north"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_1",
+            "x": 0.8,
+            "z": 0.7,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_1",
+            "relation": "beside",
+            "anchor": "chair_4"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [],
+        "adds": [],
+        "deletes": [
+          "lamp_1"
+        ],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 5,
+      "reply": {
+        "updates": [
+          {
+            "id": "shelf_1",
+            "x": 2.4,
+            "z": 0.2,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "shelf_1",
+            "relation": "against_wall",
+            "anchor": "north"
+          }
+        ]
+      }
+    }
+  ]
+}

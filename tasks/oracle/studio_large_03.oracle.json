@@ -1,0 +1,138 @@
+{
+  "dialogue_id": "studio_large_03",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_3",
+            "x": 2.4,
+            "z": 0.35,
+            "yaw_deg": 150.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_3",
+            "relation": "beside",
+            "anchor": "chair_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_3",
+            "x": 2.3,
+            "z": 0.4,
+            "yaw_deg": 150.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_3",
+            "relation": "toward",
+            "anchor": "chair_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "chair_4",
+            "category": "chair",
+            "x": 1.15,
+            "z": 0.3,
+            "yaw_deg": 0.0,
+            "width": 0.5,
+            "depth": 0.5
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_4",
+            "relation": "against_wall",
+            "anchor": "north"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_4",
+            "x": 5.0,
+            "z": 3.7,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_4",
+            "relation": "beside",
+            "anchor": "nightstand_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 5,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_2",
+            "x": 3.0,
+            "z": 1.95,
+            "yaw_deg": 48.8141
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_2",
+            "relation": "near",
+            "anchor": "tv_stand_1"
+          },
+          {
+            "subject": "chair_2",
+            "relation": "facing",
+            "anchor": "chair_4"
+          }
+        ]
+      }
+    }
+  ]
+}

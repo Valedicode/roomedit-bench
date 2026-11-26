@@ -1,0 +1,137 @@
+{
+  "dialogue_id": "shared_office_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "cabinet_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "right_of",
+          "subject": "cabinet_1",
+          "anchor": "shelf_1"
+        },
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "cabinet_1",
+          "anchor": "shelf_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "+plant@1"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+plant@1",
+          "anchor": null
+        },
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+plant@1",
+          "anchor": "north"
+        },
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+plant@1",
+          "anchor": "west"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "chair_2",
+        "chair_4"
+      ],
+      "constraints": [
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "chair_2",
+          "anchor": "chair_4"
+        },
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "chair_4",
+          "anchor": "chair_2"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 3,
+      "targets": [],
+      "constraints": [],
+      "ends": [],
+      "undoes": 2
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "lamp_1",
+        "plant_1"
+      ],
+      "constraints": [
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "lamp_1",
+          "anchor": "plant_1"
+        },
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "plant_1",
+          "anchor": "lamp_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 5,
+      "targets": [
+        "cabinet_1",
+        "plant_1"
+      ],
+      "constraints": [
+        {
+          "id": "c10",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "cabinet_1",
+          "anchor": null
+        },
+        {
+          "id": "c11",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "plant_1",
+          "anchor": "shelf_1"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}

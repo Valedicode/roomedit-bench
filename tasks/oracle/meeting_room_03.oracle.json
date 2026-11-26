@@ -1,0 +1,111 @@
+{
+  "dialogue_id": "meeting_room_03",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_6",
+            "x": 3.0,
+            "z": 3.3,
+            "yaw_deg": 135.0
+          },
+          {
+            "id": "chair_4",
+            "x": 1.2,
+            "z": 3.6,
+            "yaw_deg": 225.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "chair_7",
+            "category": "chair",
+            "x": 2.55,
+            "z": 3.7,
+            "yaw_deg": 180.0,
+            "width": 0.5,
+            "depth": 0.5
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_7",
+            "relation": "against_wall",
+            "anchor": "south"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_6",
+            "x": 2.4,
+            "z": 3.55,
+            "yaw_deg": 135.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_6",
+            "relation": "beside",
+            "anchor": "chair_4"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_6",
+            "x": 2.3,
+            "z": 3.6,
+            "yaw_deg": 135.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_6",
+            "relation": "toward",
+            "anchor": "chair_4"
+          }
+        ]
+      }
+    }
+  ]
+}

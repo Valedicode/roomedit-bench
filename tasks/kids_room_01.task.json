@@ -1,0 +1,142 @@
+{
+  "room": {
+    "id": "kids_room",
+    "width": 3.8,
+    "depth": 4.2,
+    "doors": [
+      {
+        "id": "door_1",
+        "wall": "north",
+        "offset": 2.8,
+        "width": 0.9
+      }
+    ]
+  },
+  "scene": {
+    "room_id": "kids_room",
+    "objects": [
+      {
+        "id": "bed_1",
+        "category": "bed",
+        "x": 1.05,
+        "z": 2.2,
+        "yaw_deg": 90.0,
+        "width": 0.9,
+        "depth": 2.0
+      },
+      {
+        "id": "desk_1",
+        "category": "desk",
+        "x": 3.5,
+        "z": 2.5,
+        "yaw_deg": 270.0,
+        "width": 1.2,
+        "depth": 0.6
+      },
+      {
+        "id": "chair_1",
+        "category": "chair",
+        "x": 2.65,
+        "z": 3.1,
+        "yaw_deg": 120.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "toy_box_1",
+        "category": "toy_box",
+        "x": 2.55,
+        "z": 3.95,
+        "yaw_deg": 180.0,
+        "width": 0.8,
+        "depth": 0.45
+      },
+      {
+        "id": "shelf_1",
+        "category": "shelf",
+        "x": 0.7,
+        "z": 0.2,
+        "yaw_deg": 0.0,
+        "width": 0.9,
+        "depth": 0.35
+      },
+      {
+        "id": "beanbag_1",
+        "category": "beanbag",
+        "x": 1.6,
+        "z": 3.75,
+        "yaw_deg": 0.0,
+        "width": 0.8,
+        "depth": 0.8
+      },
+      {
+        "id": "lamp_1",
+        "category": "lamp",
+        "x": 2.6,
+        "z": 1.85,
+        "yaw_deg": 0.0,
+        "width": 0.3,
+        "depth": 0.3
+      },
+      {
+        "id": "plant_1",
+        "category": "plant",
+        "x": 3.6,
+        "z": 3.75,
+        "yaw_deg": 0.0,
+        "width": 0.4,
+        "depth": 0.4
+      }
+    ],
+    "version": 0
+  },
+  "catalogue": [
+    {
+      "category": "chair",
+      "width": 0.5,
+      "depth": 0.5
+    },
+    {
+      "category": "lamp",
+      "width": 0.3,
+      "depth": 0.3
+    },
+    {
+      "category": "plant",
+      "width": 0.4,
+      "depth": 0.4
+    }
+  ],
+  "dialogue": {
+    "id": "kids_room_01",
+    "room_id": "kids_room",
+    "split": "test",
+    "turns": [
+      {
+        "idx": 0,
+        "text": "Put the chair in the south-east corner.",
+        "type": "simple"
+      },
+      {
+        "idx": 1,
+        "text": "Move the toy box next to the chair, but keep it against the south wall.",
+        "type": "constraint"
+      },
+      {
+        "idx": 2,
+        "text": "Move it slightly towards the east wall.",
+        "type": "correction"
+      },
+      {
+        "idx": 3,
+        "text": "Remove the desk and move the toy box next to the chair.",
+        "type": "delete"
+      },
+      {
+        "idx": 4,
+        "text": "Add a plant near the bed.",
+        "type": "add"
+      }
+    ]
+  }
+}

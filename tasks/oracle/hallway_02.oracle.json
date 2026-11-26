@@ -1,0 +1,151 @@
+{
+  "dialogue_id": "hallway_02",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "chair_1",
+            "category": "chair",
+            "x": 1.25,
+            "z": 1.75,
+            "yaw_deg": 0.0,
+            "width": 0.5,
+            "depth": 0.5
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_1",
+            "relation": "beside",
+            "anchor": "console_table_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_1",
+            "x": 1.85,
+            "z": 1.35,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_1",
+            "relation": "away_from",
+            "anchor": "console_table_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "stool_2",
+            "category": "stool",
+            "x": 2.3,
+            "z": 1.35,
+            "yaw_deg": 0.0,
+            "width": 0.4,
+            "depth": 0.4
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "stool_2",
+            "relation": "beside",
+            "anchor": "chair_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "stool_2",
+            "x": 0.3,
+            "z": 0.6,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "stool_2",
+            "relation": "beside",
+            "anchor": "shoe_rack_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "stool_2",
+            "x": 1.1,
+            "z": 1.4,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "stool_2",
+            "relation": "away_from",
+            "anchor": "shoe_rack_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 5,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "chair_2",
+            "category": "chair",
+            "x": 1.1,
+            "z": 2.15,
+            "yaw_deg": 0.0,
+            "width": 0.5,
+            "depth": 0.5
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_2",
+            "relation": "in_front_of",
+            "anchor": "chair_1"
+          },
+          {
+            "subject": "chair_2",
+            "relation": "near",
+            "anchor": "chair_1"
+          }
+        ]
+      }
+    }
+  ]
+}

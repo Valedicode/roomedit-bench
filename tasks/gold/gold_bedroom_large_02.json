@@ -1,0 +1,99 @@
+{
+  "dialogue_id": "bedroom_large_02",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "chair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "chair_1",
+          "anchor": "dresser_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "chair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "toward",
+          "subject": "chair_1",
+          "anchor": "dresser_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "nightstand_2"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "nightstand_2",
+          "anchor": "dresser_1"
+        },
+        {
+          "id": "c4",
+          "kind": "forbid",
+          "predicate": "in_front_of",
+          "subject": "nightstand_2",
+          "anchor": "wardrobe_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "nightstand_1"
+      ],
+      "constraints": [
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "nightstand_1",
+          "anchor": "dresser_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "nightstand_1"
+      ],
+      "constraints": [
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "toward",
+          "subject": "nightstand_1",
+          "anchor": "west"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 5,
+      "targets": [],
+      "constraints": [],
+      "ends": [],
+      "undoes": 4
+    }
+  ]
+}

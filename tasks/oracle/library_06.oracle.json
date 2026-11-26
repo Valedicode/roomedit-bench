@@ -1,0 +1,145 @@
+{
+  "dialogue_id": "library_06",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_1",
+            "x": 2.25,
+            "z": 2.75,
+            "yaw_deg": 350.1342
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_1",
+            "relation": "near",
+            "anchor": "round_table_1"
+          },
+          {
+            "subject": "chair_1",
+            "relation": "facing",
+            "anchor": "round_table_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "shelf_3",
+            "x": 0.5,
+            "z": 2.45,
+            "yaw_deg": 90.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "chair_1"
+        ],
+        "intent": [
+          {
+            "subject": "shelf_3",
+            "relation": "beside",
+            "anchor": "armchair_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "lamp_3",
+            "category": "lamp",
+            "x": 4.35,
+            "z": 4.35,
+            "yaw_deg": 0.0,
+            "width": 0.3,
+            "depth": 0.3
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_3",
+            "relation": "near",
+            "anchor": "south"
+          },
+          {
+            "subject": "lamp_3",
+            "relation": "near",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_3",
+            "x": 4.35,
+            "z": 4.05,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_3",
+            "relation": "away_from",
+            "anchor": "south"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_3",
+            "x": 4.35,
+            "z": 3.95,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_3",
+            "relation": "away_from",
+            "anchor": "south"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 5,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    }
+  ]
+}

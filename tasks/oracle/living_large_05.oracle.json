@@ -1,0 +1,102 @@
+{
+  "dialogue_id": "living_large_05",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "side_table_2",
+            "category": "side_table",
+            "x": 0.65,
+            "z": 0.25,
+            "yaw_deg": 0.0,
+            "width": 0.45,
+            "depth": 0.45
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "side_table_2",
+            "relation": "near",
+            "anchor": "north"
+          },
+          {
+            "subject": "side_table_2",
+            "relation": "near",
+            "anchor": "west"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "side_table_2",
+            "x": 5.15,
+            "z": 1.15,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "side_table_2",
+            "relation": "beside",
+            "anchor": "shelf_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_1",
+            "x": 5.0,
+            "z": 2.55,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_1",
+            "relation": "in_front_of",
+            "anchor": "shelf_1"
+          },
+          {
+            "subject": "lamp_1",
+            "relation": "near",
+            "anchor": "shelf_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_2",
+            "x": 5.0,
+            "z": 2.6,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "lamp_1"
+        ],
+        "intent": []
+      }
+    }
+  ]
+}

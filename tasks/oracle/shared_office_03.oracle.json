@@ -1,0 +1,121 @@
+{
+  "dialogue_id": "shared_office_03",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "cabinet_1",
+            "x": 1.4,
+            "z": 3.7,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "cabinet_1",
+            "relation": "against_wall",
+            "anchor": "south"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "chair_5",
+            "category": "chair",
+            "x": 0.3,
+            "z": 2.0,
+            "yaw_deg": 90.0,
+            "width": 0.5,
+            "depth": 0.5
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_5",
+            "relation": "against_wall",
+            "anchor": "west"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_5",
+            "x": 0.35,
+            "z": 2.0,
+            "yaw_deg": 57.9946
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_5",
+            "relation": "facing",
+            "anchor": "chair_4"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_5",
+            "x": 1.35,
+            "z": 3.05,
+            "yaw_deg": 57.9946
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_5",
+            "relation": "beside",
+            "anchor": "shelf_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "chair_6",
+            "category": "chair",
+            "x": 1.35,
+            "z": 2.45,
+            "yaw_deg": 0.0,
+            "width": 0.5,
+            "depth": 0.5
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_6",
+            "relation": "beside",
+            "anchor": "chair_5"
+          }
+        ]
+      }
+    }
+  ]
+}

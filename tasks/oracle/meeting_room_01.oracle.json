@@ -1,0 +1,98 @@
+{
+  "dialogue_id": "meeting_room_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "cabinet_1",
+            "x": 0.3,
+            "z": 0.3,
+            "yaw_deg": 90.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "cabinet_1",
+            "relation": "against_wall",
+            "anchor": "west"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "cabinet_1",
+            "x": 1.4,
+            "z": 3.1,
+            "yaw_deg": 90.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "cabinet_1",
+            "relation": "beside",
+            "anchor": "chair_5"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_1",
+            "x": 2.0,
+            "z": 3.25,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "tv_stand_1"
+        ],
+        "intent": [
+          {
+            "subject": "plant_1",
+            "relation": "beside",
+            "anchor": "chair_5"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "lamp_1",
+            "category": "lamp",
+            "x": 1.4,
+            "z": 3.55,
+            "yaw_deg": 0.0,
+            "width": 0.3,
+            "depth": 0.3
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_1",
+            "relation": "beside",
+            "anchor": "cabinet_1"
+          }
+        ]
+      }
+    }
+  ]
+}

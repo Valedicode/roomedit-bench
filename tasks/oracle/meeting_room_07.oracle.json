@@ -1,0 +1,121 @@
+{
+  "dialogue_id": "meeting_room_07",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_3",
+            "x": 4.0,
+            "z": 0.85,
+            "yaw_deg": 45.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_3",
+            "relation": "beside",
+            "anchor": "cabinet_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "plant_2",
+            "category": "plant",
+            "x": 4.3,
+            "z": 0.4,
+            "yaw_deg": 0.0,
+            "width": 0.4,
+            "depth": 0.4
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_2",
+            "relation": "beside",
+            "anchor": "chair_3"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_2",
+            "x": 4.4,
+            "z": 0.5,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "cabinet_1"
+        ],
+        "intent": [
+          {
+            "subject": "plant_2",
+            "relation": "beside",
+            "anchor": "chair_3"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "lamp_1",
+            "category": "lamp",
+            "x": 5.85,
+            "z": 0.15,
+            "yaw_deg": 0.0,
+            "width": 0.3,
+            "depth": 0.3
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_1",
+            "relation": "near",
+            "anchor": "north"
+          },
+          {
+            "subject": "lamp_1",
+            "relation": "near",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    }
+  ]
+}

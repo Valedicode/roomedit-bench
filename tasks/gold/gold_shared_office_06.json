@@ -1,0 +1,119 @@
+{
+  "dialogue_id": "shared_office_06",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "lamp_1",
+        "chair_3"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "lamp_1",
+          "anchor": null
+        },
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "chair_3",
+          "anchor": "chair_2"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "+plant@1"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+plant@1",
+          "anchor": null
+        },
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+plant@1",
+          "anchor": "round_table_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "+plant@1"
+      ],
+      "constraints": [
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+plant@1",
+          "anchor": "desk_2"
+        },
+        {
+          "id": "c6",
+          "kind": "forbid",
+          "predicate": "near",
+          "subject": "+plant@1",
+          "anchor": "desk_1"
+        }
+      ],
+      "ends": [
+        "c4"
+      ]
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "shelf_1"
+      ],
+      "constraints": [
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "against_wall",
+          "subject": "shelf_1",
+          "anchor": "north"
+        },
+        {
+          "id": "c8",
+          "kind": "forbid",
+          "predicate": "near",
+          "subject": "shelf_1",
+          "anchor": "desk_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "shelf_1"
+      ],
+      "constraints": [
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "against_wall",
+          "subject": "shelf_1",
+          "anchor": "east"
+        }
+      ],
+      "ends": [
+        "c7",
+        "c8"
+      ]
+    }
+  ]
+}

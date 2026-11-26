@@ -1,0 +1,123 @@
+{
+  "dialogue_id": "living_large_03",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "armchair_1",
+        "armchair_2"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "armchair_1",
+          "anchor": "armchair_2"
+        },
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "armchair_2",
+          "anchor": "armchair_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "side_table_1"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "side_table_1",
+          "anchor": "coffee_table_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [],
+      "constraints": [],
+      "ends": [],
+      "undoes": 1
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "armchair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "armchair_1",
+          "anchor": "plant_2"
+        },
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "armchair_1",
+          "anchor": "plant_2"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "+lamp@4"
+      ],
+      "constraints": [
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+lamp@4",
+          "anchor": null
+        },
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+lamp@4",
+          "anchor": "armchair_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 5,
+      "targets": [
+        "+lamp@4"
+      ],
+      "constraints": [
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+lamp@4",
+          "anchor": "south"
+        },
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+lamp@4",
+          "anchor": "east"
+        }
+      ],
+      "ends": [
+        "c7"
+      ]
+    }
+  ]
+}

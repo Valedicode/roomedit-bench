@@ -1,0 +1,166 @@
+{
+  "room": {
+    "id": "living_large",
+    "width": 6.0,
+    "depth": 4.5,
+    "doors": [
+      {
+        "id": "door_1",
+        "wall": "west",
+        "offset": 1.0,
+        "width": 0.9
+      },
+      {
+        "id": "door_2",
+        "wall": "north",
+        "offset": 4.8,
+        "width": 0.9
+      }
+    ]
+  },
+  "scene": {
+    "room_id": "living_large",
+    "objects": [
+      {
+        "id": "sofa_1",
+        "category": "sofa",
+        "x": 1.45,
+        "z": 4.05,
+        "yaw_deg": 180.0,
+        "width": 2.0,
+        "depth": 0.9
+      },
+      {
+        "id": "coffee_table_1",
+        "category": "coffee_table",
+        "x": 2.55,
+        "z": 2.75,
+        "yaw_deg": 315.0,
+        "width": 1.1,
+        "depth": 0.6
+      },
+      {
+        "id": "tv_stand_1",
+        "category": "tv_stand",
+        "x": 3.35,
+        "z": 0.25,
+        "yaw_deg": 0.0,
+        "width": 1.6,
+        "depth": 0.45
+      },
+      {
+        "id": "armchair_1",
+        "category": "armchair",
+        "x": 3.3,
+        "z": 2.15,
+        "yaw_deg": 315.0,
+        "width": 0.85,
+        "depth": 0.85
+      },
+      {
+        "id": "armchair_2",
+        "category": "armchair",
+        "x": 1.5,
+        "z": 1.8,
+        "yaw_deg": 45.0,
+        "width": 0.85,
+        "depth": 0.85
+      },
+      {
+        "id": "side_table_1",
+        "category": "side_table",
+        "x": 2.95,
+        "z": 3.7,
+        "yaw_deg": 180.0,
+        "width": 0.45,
+        "depth": 0.45
+      },
+      {
+        "id": "lamp_1",
+        "category": "lamp",
+        "x": 2.7,
+        "z": 4.1,
+        "yaw_deg": 0.0,
+        "width": 0.3,
+        "depth": 0.3
+      },
+      {
+        "id": "shelf_1",
+        "category": "shelf",
+        "x": 5.8,
+        "z": 2.8,
+        "yaw_deg": 270.0,
+        "width": 0.9,
+        "depth": 0.35
+      },
+      {
+        "id": "plant_1",
+        "category": "plant",
+        "x": 0.35,
+        "z": 0.4,
+        "yaw_deg": 0.0,
+        "width": 0.4,
+        "depth": 0.4
+      },
+      {
+        "id": "plant_2",
+        "category": "plant",
+        "x": 5.75,
+        "z": 4.3,
+        "yaw_deg": 0.0,
+        "width": 0.4,
+        "depth": 0.4
+      }
+    ],
+    "version": 0
+  },
+  "catalogue": [
+    {
+      "category": "chair",
+      "width": 0.5,
+      "depth": 0.5
+    },
+    {
+      "category": "lamp",
+      "width": 0.3,
+      "depth": 0.3
+    },
+    {
+      "category": "plant",
+      "width": 0.4,
+      "depth": 0.4
+    },
+    {
+      "category": "side_table",
+      "width": 0.45,
+      "depth": 0.45
+    }
+  ],
+  "dialogue": {
+    "id": "living_large_06",
+    "room_id": "living_large",
+    "split": "test",
+    "turns": [
+      {
+        "idx": 0,
+        "text": "Swap the two armchairs.",
+        "type": "swap"
+      },
+      {
+        "idx": 1,
+        "text": "Remove the armchair closest to the south wall.",
+        "type": "delete"
+      },
+      {
+        "idx": 2,
+        "text": "Bring the armchair over near the lamp.",
+        "type": "simple"
+      },
+      {
+        "idx": 3,
+        "text": "Turn it towards the shelf.",
+        "type": "reference"
+      }
+    ]
+  }
+}

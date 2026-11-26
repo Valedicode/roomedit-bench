@@ -1,0 +1,107 @@
+{
+  "dialogue_id": "meeting_room_07",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "chair_3"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "chair_3",
+          "anchor": "cabinet_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "+plant@1"
+      ],
+      "constraints": [
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+plant@1",
+          "anchor": null
+        },
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+plant@1",
+          "anchor": "chair_3"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "cabinet_1",
+        "+plant@1"
+      ],
+      "constraints": [
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "cabinet_1",
+          "anchor": null
+        },
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+plant@1",
+          "anchor": "chair_3"
+        }
+      ],
+      "ends": [
+        "c3"
+      ]
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "+lamp@3"
+      ],
+      "constraints": [
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+lamp@3",
+          "anchor": null
+        },
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+lamp@3",
+          "anchor": "north"
+        },
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+lamp@3",
+          "anchor": "east"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 4,
+      "targets": [],
+      "constraints": [],
+      "ends": [],
+      "undoes": 3
+    }
+  ]
+}

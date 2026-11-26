@@ -1,0 +1,95 @@
+{
+  "dialogue_id": "library_07",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [],
+        "adds": [],
+        "deletes": [
+          "desk_1"
+        ],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_2",
+            "x": 4.05,
+            "z": 1.0,
+            "yaw_deg": 270.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "armchair_2",
+            "relation": "against_wall",
+            "anchor": "east"
+          },
+          {
+            "subject": "armchair_2",
+            "relation": "facing",
+            "anchor": "chair_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_2",
+            "x": 3.0,
+            "z": 1.55,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_2",
+            "relation": "in_front_of",
+            "anchor": "armchair_2"
+          },
+          {
+            "subject": "lamp_2",
+            "relation": "near",
+            "anchor": "armchair_2"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "lamp_3",
+            "category": "lamp",
+            "x": 2.7,
+            "z": 1.55,
+            "yaw_deg": 0.0,
+            "width": 0.3,
+            "depth": 0.3
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_3",
+            "relation": "near",
+            "anchor": "lamp_2"
+          }
+        ]
+      }
+    }
+  ]
+}

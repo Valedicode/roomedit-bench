@@ -1,0 +1,130 @@
+{
+  "dialogue_id": "hallway_05",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "bench_1",
+            "x": 1.1,
+            "z": 1.8,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "bench_1",
+            "relation": "in_front_of",
+            "anchor": "console_table_1"
+          },
+          {
+            "subject": "bench_1",
+            "relation": "near",
+            "anchor": "console_table_1"
+          },
+          {
+            "subject": "bench_1",
+            "relation": "facing",
+            "anchor": "console_table_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "coat_stand_1",
+            "x": 2.2,
+            "z": 2.15,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "coat_stand_1",
+            "relation": "beside",
+            "anchor": "console_table_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "coat_stand_1",
+            "x": 2.1,
+            "z": 2.15,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "coat_stand_1",
+            "relation": "toward",
+            "anchor": "console_table_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "coat_stand_1",
+            "x": 3.75,
+            "z": 0.85,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "coat_stand_1",
+            "relation": "beside",
+            "anchor": "shoe_rack_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "bench_1",
+            "x": 4.6,
+            "z": 0.7,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "bench_1",
+            "relation": "in_front_of",
+            "anchor": "shoe_rack_1"
+          },
+          {
+            "subject": "bench_1",
+            "relation": "near",
+            "anchor": "shoe_rack_1"
+          }
+        ]
+      }
+    }
+  ]
+}

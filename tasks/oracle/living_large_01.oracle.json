@@ -1,0 +1,147 @@
+{
+  "dialogue_id": "living_large_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_2",
+            "x": 3.1,
+            "z": 3.35,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "armchair_2"
+        ],
+        "intent": [
+          {
+            "subject": "plant_2",
+            "relation": "beside",
+            "anchor": "armchair_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_1",
+            "x": 2.45,
+            "z": 0.7,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_1",
+            "relation": "left_of",
+            "anchor": "tv_stand_1"
+          },
+          {
+            "subject": "plant_1",
+            "relation": "near",
+            "anchor": "tv_stand_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "side_table_2",
+            "category": "side_table",
+            "x": 1.55,
+            "z": 0.7,
+            "yaw_deg": 0.0,
+            "width": 0.45,
+            "depth": 0.45
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "side_table_2",
+            "relation": "beside",
+            "anchor": "tv_stand_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "side_table_2",
+            "x": 2.35,
+            "z": 3.2,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "side_table_2",
+            "relation": "beside",
+            "anchor": "sofa_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "side_table_2",
+            "x": 2.35,
+            "z": 3.3,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "side_table_2",
+            "relation": "toward",
+            "anchor": "south"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 5,
+      "reply": {
+        "updates": [
+          {
+            "id": "side_table_1",
+            "x": 1.4,
+            "z": 1.75,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "side_table_1",
+            "relation": "beside",
+            "anchor": "armchair_1"
+          }
+        ]
+      }
+    }
+  ]
+}

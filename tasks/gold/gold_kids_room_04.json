@@ -1,0 +1,118 @@
+{
+  "dialogue_id": "kids_room_04",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "lamp_1",
+        "plant_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "lamp_1",
+          "anchor": null
+        },
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "plant_1",
+          "anchor": "chair_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "+chair@1"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+chair@1",
+          "anchor": null
+        },
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "in_front_of",
+          "subject": "+chair@1",
+          "anchor": "shelf_1"
+        },
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+chair@1",
+          "anchor": "shelf_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "beanbag_1"
+      ],
+      "constraints": [
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "beanbag_1",
+          "anchor": "shelf_1"
+        },
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "beanbag_1",
+          "anchor": "bed_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "beanbag_1"
+      ],
+      "constraints": [
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "beanbag_1",
+          "anchor": "+chair@1"
+        }
+      ],
+      "ends": [
+        "c7"
+      ]
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "beanbag_1"
+      ],
+      "constraints": [
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "beanbag_1",
+          "anchor": "chair_1"
+        }
+      ],
+      "ends": [
+        "c8"
+      ]
+    }
+  ]
+}
