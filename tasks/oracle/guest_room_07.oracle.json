@@ -1,0 +1,112 @@
+{
+  "dialogue_id": "guest_room_07",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [],
+        "adds": [],
+        "deletes": [
+          "armchair_1"
+        ],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "bench_1",
+            "x": 3.95,
+            "z": 0.7,
+            "yaw_deg": 270.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "bench_1",
+            "relation": "against_wall",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "bench_1",
+            "x": 0.65,
+            "z": 1.1,
+            "yaw_deg": 216.0274
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "bench_1",
+            "relation": "near",
+            "anchor": "plant_1"
+          },
+          {
+            "subject": "bench_1",
+            "relation": "facing",
+            "anchor": "plant_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "bench_1",
+            "x": 3.95,
+            "z": 0.7,
+            "yaw_deg": 270.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "bench_1",
+            "relation": "against_wall",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "lamp_2",
+            "category": "lamp",
+            "x": 1.45,
+            "z": 3.0,
+            "yaw_deg": 0.0,
+            "width": 0.3,
+            "depth": 0.3
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_2",
+            "relation": "beside",
+            "anchor": "bed_1"
+          }
+        ]
+      }
+    }
+  ]
+}
