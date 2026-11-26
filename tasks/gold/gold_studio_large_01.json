@@ -1,0 +1,116 @@
+{
+  "dialogue_id": "studio_large_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "plant_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "in_front_of",
+          "subject": "plant_1",
+          "anchor": "bed_1"
+        },
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "plant_1",
+          "anchor": "bed_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "chair_1",
+        "chair_2"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "chair_1",
+          "anchor": null
+        },
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "chair_2",
+          "anchor": "round_table_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "chair_3"
+      ],
+      "constraints": [
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "in_front_of",
+          "subject": "chair_3",
+          "anchor": "chair_2"
+        },
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "chair_3",
+          "anchor": "chair_2"
+        },
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "chair_3",
+          "anchor": "chair_2"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "chair_3"
+      ],
+      "constraints": [
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "chair_3",
+          "anchor": "lamp_1"
+        }
+      ],
+      "ends": [
+        "c7"
+      ]
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "chair_3"
+      ],
+      "constraints": [
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "toward",
+          "subject": "chair_3",
+          "anchor": "south"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}
