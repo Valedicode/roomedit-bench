@@ -1,0 +1,147 @@
+{
+  "dialogue_id": "bedroom_large_03",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "chair_2",
+            "category": "chair",
+            "x": 3.15,
+            "z": 2.3,
+            "yaw_deg": 0.0,
+            "width": 0.5,
+            "depth": 0.5
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_2",
+            "relation": "in_front_of",
+            "anchor": "desk_1"
+          },
+          {
+            "subject": "chair_2",
+            "relation": "near",
+            "anchor": "desk_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_1",
+            "x": 3.4,
+            "z": 0.55,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_1",
+            "relation": "near",
+            "anchor": "north"
+          },
+          {
+            "subject": "lamp_1",
+            "relation": "near",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_1",
+            "x": 3.4,
+            "z": 1.05,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_1",
+            "relation": "away_from",
+            "anchor": "north"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [],
+        "adds": [],
+        "deletes": [
+          "lamp_1"
+        ],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "plant_2",
+            "category": "plant",
+            "x": 3.8,
+            "z": 4.3,
+            "yaw_deg": 0.0,
+            "width": 0.4,
+            "depth": 0.4
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_2",
+            "relation": "near",
+            "anchor": "south"
+          },
+          {
+            "subject": "plant_2",
+            "relation": "near",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 5,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_2",
+            "x": 3.8,
+            "z": 4.2,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_2",
+            "relation": "away_from",
+            "anchor": "south"
+          }
+        ]
+      }
+    }
+  ]
+}
