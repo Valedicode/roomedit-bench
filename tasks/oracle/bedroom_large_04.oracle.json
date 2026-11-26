@@ -1,0 +1,96 @@
+{
+  "dialogue_id": "bedroom_large_04",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "nightstand_1",
+            "x": 0.9,
+            "z": 0.2,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "nightstand_1",
+            "relation": "beside",
+            "anchor": "nightstand_2"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "nightstand_1",
+            "x": 3.45,
+            "z": 1.7,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "nightstand_1",
+            "relation": "beside",
+            "anchor": "chair_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "nightstand_1",
+            "x": 0.95,
+            "z": 0.6,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "nightstand_1",
+            "relation": "beside",
+            "anchor": "nightstand_2"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "plant_2",
+            "category": "plant",
+            "x": 1.4,
+            "z": 0.6,
+            "yaw_deg": 0.0,
+            "width": 0.4,
+            "depth": 0.4
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_2",
+            "relation": "beside",
+            "anchor": "nightstand_1"
+          }
+        ]
+      }
+    }
+  ]
+}
