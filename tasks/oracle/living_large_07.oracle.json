@@ -1,0 +1,109 @@
+{
+  "dialogue_id": "living_large_07",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_1",
+            "x": 5.55,
+            "z": 3.4,
+            "yaw_deg": 270.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "armchair_1",
+            "relation": "against_wall",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_1",
+            "x": 0.6,
+            "z": 3.2,
+            "yaw_deg": 315.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "armchair_1",
+            "relation": "behind",
+            "anchor": "armchair_2"
+          },
+          {
+            "subject": "armchair_1",
+            "relation": "near",
+            "anchor": "armchair_2"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "lamp_2",
+            "category": "lamp",
+            "x": 0.15,
+            "z": 2.75,
+            "yaw_deg": 0.0,
+            "width": 0.3,
+            "depth": 0.3
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_2",
+            "relation": "beside",
+            "anchor": "armchair_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    }
+  ]
+}
