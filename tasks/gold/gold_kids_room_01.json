@@ -1,0 +1,117 @@
+{
+  "dialogue_id": "kids_room_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "chair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "chair_1",
+          "anchor": "south"
+        },
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "chair_1",
+          "anchor": "east"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "toy_box_1"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "toy_box_1",
+          "anchor": "chair_1"
+        },
+        {
+          "id": "c4",
+          "kind": "preserve",
+          "predicate": "against_wall",
+          "subject": "toy_box_1",
+          "anchor": "south"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "toy_box_1"
+      ],
+      "constraints": [
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "toward",
+          "subject": "toy_box_1",
+          "anchor": "east"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "desk_1",
+        "toy_box_1"
+      ],
+      "constraints": [
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "desk_1",
+          "anchor": null
+        },
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "toy_box_1",
+          "anchor": "chair_1"
+        }
+      ],
+      "ends": [
+        "c3",
+        "c4"
+      ]
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "+plant@4"
+      ],
+      "constraints": [
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+plant@4",
+          "anchor": null
+        },
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+plant@4",
+          "anchor": "bed_1"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}

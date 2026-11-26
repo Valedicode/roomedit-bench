@@ -1,0 +1,130 @@
+{
+  "dialogue_id": "kids_room_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_1",
+            "x": 3.0,
+            "z": 3.4,
+            "yaw_deg": 120.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_1",
+            "relation": "near",
+            "anchor": "south"
+          },
+          {
+            "subject": "chair_1",
+            "relation": "near",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "toy_box_1",
+            "x": 2.9,
+            "z": 3.95,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "toy_box_1",
+            "relation": "beside",
+            "anchor": "chair_1"
+          },
+          {
+            "subject": "toy_box_1",
+            "relation": "against_wall",
+            "anchor": "south"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "toy_box_1",
+            "x": 3.0,
+            "z": 3.95,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "toy_box_1",
+            "relation": "toward",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "toy_box_1",
+            "x": 3.0,
+            "z": 3.95,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "desk_1"
+        ],
+        "intent": [
+          {
+            "subject": "toy_box_1",
+            "relation": "beside",
+            "anchor": "chair_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "plant_2",
+            "category": "plant",
+            "x": 1.05,
+            "z": 2.85,
+            "yaw_deg": 0.0,
+            "width": 0.4,
+            "depth": 0.4
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_2",
+            "relation": "near",
+            "anchor": "bed_1"
+          }
+        ]
+      }
+    }
+  ]
+}
