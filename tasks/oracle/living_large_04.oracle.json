@@ -1,0 +1,113 @@
+{
+  "dialogue_id": "living_large_04",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_1",
+            "x": 3.55,
+            "z": 2.65,
+            "yaw_deg": 315.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "side_table_1"
+        ],
+        "intent": [
+          {
+            "subject": "armchair_1",
+            "relation": "beside",
+            "anchor": "sofa_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_2",
+            "x": 0.45,
+            "z": 2.75,
+            "yaw_deg": 90.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "armchair_2",
+            "relation": "against_wall",
+            "anchor": "west"
+          },
+          {
+            "subject": "armchair_2",
+            "relation": "facing",
+            "anchor": "coffee_table_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_1",
+            "x": 3.5,
+            "z": 2.65,
+            "yaw_deg": 315.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "armchair_1",
+            "relation": "in_front_of",
+            "anchor": "sofa_1"
+          },
+          {
+            "subject": "armchair_1",
+            "relation": "near",
+            "anchor": "sofa_1"
+          },
+          {
+            "subject": "armchair_1",
+            "relation": "facing",
+            "anchor": "sofa_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "lamp_2",
+            "category": "lamp",
+            "x": 3.05,
+            "z": 2.2,
+            "yaw_deg": 0.0,
+            "width": 0.3,
+            "depth": 0.3
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_2",
+            "relation": "beside",
+            "anchor": "armchair_1"
+          }
+        ]
+      }
+    }
+  ]
+}
