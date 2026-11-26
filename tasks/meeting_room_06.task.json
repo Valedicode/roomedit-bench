@@ -1,0 +1,166 @@
+{
+  "room": {
+    "id": "meeting_room",
+    "width": 6.0,
+    "depth": 4.0,
+    "doors": [
+      {
+        "id": "door_1",
+        "wall": "west",
+        "offset": 2.0,
+        "width": 0.9
+      },
+      {
+        "id": "door_2",
+        "wall": "east",
+        "offset": 1.0,
+        "width": 0.9
+      }
+    ]
+  },
+  "scene": {
+    "room_id": "meeting_room",
+    "objects": [
+      {
+        "id": "meeting_table_1",
+        "category": "meeting_table",
+        "x": 3.1,
+        "z": 1.3,
+        "yaw_deg": 0.0,
+        "width": 2.4,
+        "depth": 1.0
+      },
+      {
+        "id": "chair_1",
+        "category": "chair",
+        "x": 2.45,
+        "z": 0.35,
+        "yaw_deg": 30.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "chair_2",
+        "category": "chair",
+        "x": 3.1,
+        "z": 0.4,
+        "yaw_deg": 0.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "chair_3",
+        "category": "chair",
+        "x": 3.9,
+        "z": 0.45,
+        "yaw_deg": 315.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "chair_4",
+        "category": "chair",
+        "x": 3.1,
+        "z": 2.15,
+        "yaw_deg": 180.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "chair_5",
+        "category": "chair",
+        "x": 3.8,
+        "z": 2.25,
+        "yaw_deg": 210.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "chair_6",
+        "category": "chair",
+        "x": 2.0,
+        "z": 2.55,
+        "yaw_deg": 135.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "cabinet_1",
+        "category": "cabinet",
+        "x": 4.7,
+        "z": 0.25,
+        "yaw_deg": 0.0,
+        "width": 0.6,
+        "depth": 0.5
+      },
+      {
+        "id": "tv_stand_1",
+        "category": "tv_stand",
+        "x": 4.8,
+        "z": 3.75,
+        "yaw_deg": 180.0,
+        "width": 1.6,
+        "depth": 0.45
+      },
+      {
+        "id": "plant_1",
+        "category": "plant",
+        "x": 5.5,
+        "z": 0.25,
+        "yaw_deg": 0.0,
+        "width": 0.4,
+        "depth": 0.4
+      }
+    ],
+    "version": 0
+  },
+  "catalogue": [
+    {
+      "category": "chair",
+      "width": 0.5,
+      "depth": 0.5
+    },
+    {
+      "category": "lamp",
+      "width": 0.3,
+      "depth": 0.3
+    },
+    {
+      "category": "plant",
+      "width": 0.4,
+      "depth": 0.4
+    }
+  ],
+  "dialogue": {
+    "id": "meeting_room_06",
+    "room_id": "meeting_room",
+    "split": "test",
+    "turns": [
+      {
+        "idx": 0,
+        "text": "Add a plant next to the TV stand.",
+        "type": "add"
+      },
+      {
+        "idx": 1,
+        "text": "Put the chair closest to the south wall against the west wall, facing the chair that is by the cabinet.",
+        "type": "constraint"
+      },
+      {
+        "idx": 2,
+        "text": "Undo that.",
+        "type": "undo"
+      },
+      {
+        "idx": 3,
+        "text": "Bring the chair that is by the cabinet over near the plant that is by the TV stand.",
+        "type": "simple"
+      },
+      {
+        "idx": 4,
+        "text": "Put the chair that is by the east wall against the north wall, but not near the cabinet.",
+        "type": "constraint"
+      }
+    ]
+  }
+}
