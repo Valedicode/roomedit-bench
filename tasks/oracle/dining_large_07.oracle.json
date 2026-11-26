@@ -1,0 +1,139 @@
+{
+  "dialogue_id": "dining_large_07",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [],
+        "adds": [],
+        "deletes": [
+          "lamp_1"
+        ],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_5",
+            "x": 0.3,
+            "z": 3.85,
+            "yaw_deg": 90.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_5",
+            "relation": "against_wall",
+            "anchor": "west"
+          },
+          {
+            "subject": "chair_5",
+            "relation": "facing",
+            "anchor": "plant_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "chair_6",
+            "category": "chair",
+            "x": 4.25,
+            "z": 0.75,
+            "yaw_deg": 0.0,
+            "width": 0.5,
+            "depth": 0.5
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_6",
+            "relation": "in_front_of",
+            "anchor": "sideboard_1"
+          },
+          {
+            "subject": "chair_6",
+            "relation": "near",
+            "anchor": "sideboard_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_6",
+            "x": 3.95,
+            "z": 4.2,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_6",
+            "relation": "against_wall",
+            "anchor": "south"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_6",
+            "x": 3.85,
+            "z": 4.2,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_6",
+            "relation": "toward",
+            "anchor": "west"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 5,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_6",
+            "x": 3.95,
+            "z": 4.2,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_6",
+            "relation": "away_from",
+            "anchor": "west"
+          }
+        ]
+      }
+    }
+  ]
+}
