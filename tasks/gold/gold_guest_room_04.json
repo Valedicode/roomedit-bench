@@ -1,0 +1,89 @@
+{
+  "dialogue_id": "guest_room_04",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "+lamp@0"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+lamp@0",
+          "anchor": null
+        },
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+lamp@0",
+          "anchor": "north"
+        },
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+lamp@0",
+          "anchor": "east"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "plant_1"
+      ],
+      "constraints": [
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "plant_1",
+          "anchor": "lamp_1"
+        },
+        {
+          "id": "c5",
+          "kind": "forbid",
+          "predicate": "near",
+          "subject": "plant_1",
+          "anchor": "bed_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [],
+      "constraints": [],
+      "ends": [],
+      "undoes": 1
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "chair_1",
+        "bench_1"
+      ],
+      "constraints": [
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "chair_1",
+          "anchor": null
+        },
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "bench_1",
+          "anchor": "wardrobe_1"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}
