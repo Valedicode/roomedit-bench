@@ -1,0 +1,100 @@
+{
+  "dialogue_id": "kids_room_02",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "chair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "chair_1",
+          "anchor": "toy_box_1"
+        },
+        {
+          "id": "c2",
+          "kind": "forbid",
+          "predicate": "in_front_of",
+          "subject": "chair_1",
+          "anchor": "bed_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "+lamp@1"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+lamp@1",
+          "anchor": null
+        },
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+lamp@1",
+          "anchor": "chair_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "+lamp@1"
+      ],
+      "constraints": [
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "away_from",
+          "subject": "+lamp@1",
+          "anchor": "chair_1",
+          "delta": 0.3
+        }
+      ],
+      "ends": [
+        "c4"
+      ]
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "shelf_1"
+      ],
+      "constraints": [
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "in_front_of",
+          "subject": "shelf_1",
+          "anchor": "toy_box_1"
+        },
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "shelf_1",
+          "anchor": "toy_box_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 4,
+      "targets": [],
+      "constraints": [],
+      "ends": [],
+      "undoes": 3
+    }
+  ]
+}
