@@ -1,0 +1,125 @@
+{
+  "dialogue_id": "living_large_08",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_1",
+            "x": 2.9,
+            "z": 3.0,
+            "yaw_deg": 315.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "armchair_2"
+        ],
+        "intent": [
+          {
+            "subject": "armchair_1",
+            "relation": "beside",
+            "anchor": "sofa_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_2",
+            "x": 0.25,
+            "z": 0.25,
+            "yaw_deg": 0.0
+          },
+          {
+            "id": "plant_1",
+            "x": 5.75,
+            "z": 4.3,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "plant_3",
+            "category": "plant",
+            "x": 5.35,
+            "z": 4.3,
+            "yaw_deg": 0.0,
+            "width": 0.4,
+            "depth": 0.4
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_3",
+            "relation": "near",
+            "anchor": "south"
+          },
+          {
+            "subject": "plant_3",
+            "relation": "near",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_3",
+            "x": 5.35,
+            "z": 4.0,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_3",
+            "relation": "away_from",
+            "anchor": "south"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_3",
+            "x": 5.35,
+            "z": 3.7,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_3",
+            "relation": "away_from",
+            "anchor": "south"
+          }
+        ]
+      }
+    }
+  ]
+}
