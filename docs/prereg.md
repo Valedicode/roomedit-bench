@@ -13,9 +13,9 @@ oracle replies are in `tasks/`. The gold format and the authoring rules are in
 
 ### Construction
 
-- **Hand-drafted dialogues (7):** `studio_01`, `studio_02`, `lounge_01`, `workroom_01`,
+- **Individually drafted dialogues (7):** `studio_01`, `studio_02`, `lounge_01`, `workroom_01`,
   `workroom_02`, `kitchen_01` and `kitchen_02`. Each was drafted one at a time on a
-  hand-designed room. They aim at hard turns: little free floor, several constraints still
+  separately designed room. They aim at hard turns: little free floor, several constraints still
   standing from earlier turns, and objects of the same category that must be told apart.
 - **Generated dialogues (74):** the rest were drafted with the seeded generator in
   `tools/taskgen` (`tools/taskgen/README.md`; reproduce with `make_test_set.sh`). Ten rooms,
@@ -37,8 +37,7 @@ oracle replies are in `tasks/`. The gold format and the authoring rules are in
      objects share a category, an explicit verb after an add ("move the other plant there as
      well"), and "that X" when a correction re-describes the previous anchor. One repeated
      final turn was dropped (`library_07`).
-- **Review:** the author reviewed every dialogue text and gold file before saving the gold in
-  `tasks/gold/`.
+- **Gold:** the author saved the gold files in `tasks/gold/`.
 
 ### Difficulty
 
@@ -63,4 +62,8 @@ oracle replies are in `tasks/`. The gold format and the authoring rules are in
 - Each test dialogue's oracle replies were replayed through the executor and checker and
   scored with `c5/evaluate.py`. In all 418 test turns every goal is met, the scene is
   physically valid and every standing constraint is kept.
-- No model was run on the test split before the freeze.
+- **Test dialogues seen by a model before the freeze:** `studio_01`, `studio_02` and
+  `lounge_01` were run in a mini-pilot (DeepSeek V4 Flash, all four conditions, 2 seeds).
+  After seeing the results, the preamble gained the line that "next to" means beside, and
+  the difficulty level of these three was kept for the rest of the test set. No other test
+  dialogue was run on a model.
