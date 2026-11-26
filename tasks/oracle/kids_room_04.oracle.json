@@ -1,0 +1,130 @@
+{
+  "dialogue_id": "kids_room_04",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_1",
+            "x": 3.3,
+            "z": 2.35,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "lamp_1"
+        ],
+        "intent": [
+          {
+            "subject": "plant_1",
+            "relation": "beside",
+            "anchor": "chair_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "chair_2",
+            "category": "chair",
+            "x": 1.3,
+            "z": 0.65,
+            "yaw_deg": 0.0,
+            "width": 0.5,
+            "depth": 0.5
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_2",
+            "relation": "in_front_of",
+            "anchor": "shelf_1"
+          },
+          {
+            "subject": "chair_2",
+            "relation": "near",
+            "anchor": "shelf_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "beanbag_1",
+            "x": 1.2,
+            "z": 1.3,
+            "yaw_deg": 354.4725
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "beanbag_1",
+            "relation": "near",
+            "anchor": "shelf_1"
+          },
+          {
+            "subject": "beanbag_1",
+            "relation": "facing",
+            "anchor": "bed_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "beanbag_1",
+            "x": 1.25,
+            "z": 1.3,
+            "yaw_deg": 175.6013
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "beanbag_1",
+            "relation": "facing",
+            "anchor": "chair_2"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "beanbag_1",
+            "x": 1.2,
+            "z": 1.3,
+            "yaw_deg": 84.8056
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "beanbag_1",
+            "relation": "facing",
+            "anchor": "chair_1"
+          }
+        ]
+      }
+    }
+  ]
+}
