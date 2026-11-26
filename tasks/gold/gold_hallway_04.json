@@ -1,0 +1,137 @@
+{
+  "dialogue_id": "hallway_04",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "plant_1",
+        "lamp_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "plant_1",
+          "anchor": "lamp_1"
+        },
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "lamp_1",
+          "anchor": "plant_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "shoe_rack_1"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "right_of",
+          "subject": "shoe_rack_1",
+          "anchor": "bench_1"
+        },
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "shoe_rack_1",
+          "anchor": "bench_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [],
+      "constraints": [],
+      "ends": [],
+      "undoes": 1
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "+chair@3"
+      ],
+      "constraints": [
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+chair@3",
+          "anchor": null
+        },
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+chair@3",
+          "anchor": "console_table_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "+chair@3"
+      ],
+      "constraints": [
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+chair@3",
+          "anchor": "shoe_rack_1"
+        },
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "+chair@3",
+          "anchor": "shoe_rack_1"
+        }
+      ],
+      "ends": [
+        "c6"
+      ]
+    },
+    {
+      "turn_idx": 5,
+      "targets": [
+        "bench_1"
+      ],
+      "constraints": [
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "in_front_of",
+          "subject": "bench_1",
+          "anchor": "console_table_1"
+        },
+        {
+          "id": "c10",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "bench_1",
+          "anchor": "console_table_1"
+        },
+        {
+          "id": "c11",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "bench_1",
+          "anchor": "console_table_1"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}
