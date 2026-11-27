@@ -8,8 +8,13 @@ model could also write:
 
 * the other relation for the same request (left_of or right_of for beside, beside for near, ...);
 * the same actions in another order (swap before delete, for "put X where Y was");
-* earlier relations declared again first, so the solver keeps them while it moves the object;
-* other nudge amounts.
+* earlier relations declared again first, so the solver keeps them while it moves the object,
+  also from the other object's side ("shelf beside the chair" kept by placing the chair);
+* other nudge amounts;
+* a nudge away from the anchor after a move or add, which leaves room for a later "closer".
+
+If a turn still fails, one earlier turn's reply is changed to another candidate under which every
+turn before the stuck one still passes, and the stuck turn is tried again.
 
 Each candidate is replayed through the real executor and scored by ``c5.evaluate``; this script
 only sees whether each turn passed (all goals, physically valid, standing constraints kept).
@@ -53,7 +58,10 @@ OTHER_RELATION = {
     "not_beside": ["not_near"],
 }
 NUDGE_EXTRA = (0.05, 0.1, 0.2, 0.3)
+SPACING = (0.1, 0.2, 0.3)  # nudge away from the anchor after placing, to leave room
 MAX_CANDIDATES = 400
+MAX_BACKTRACK_REPLAYS = 1500  # per stuck turn
+ONE_TURN = getattr(checker, "ONE_TURN", checker.RELATIVE)
 
 
 def actions(reply) -> list[TypedAction]:
@@ -83,7 +91,7 @@ def holding_claims(task: Task, scene: Scene, earlier: list, touched: set[str]) -
     out, seen = [], set()
     for c in pool:
         key = (c.subject, c.relation, c.anchor)
-        if key in seen or c.relation in checker.RELATIVE:
+        if key in seen or c.relation in ONE_TURN:
             continue
         seen.add(key)
         if c.subject not in touched and c.anchor not in touched:
@@ -137,7 +145,48 @@ def candidates(task: Task, scene: Scene, earlier: list, reply) -> list[TypedRepl
                 for sub in subsets:
                     push([*sub, *new])
                     push([*new, *sub])
+    # 5. leave room: step away from the anchor after placing
+    anchors = {o.id for o in scene.objects} | set(checker.WALLS)
+    for base in [acts, *swaps]:
+        for a in base:
+            if a.op in ("move", "add") and a.obj and a.anchor in anchors:
+                for amount in SPACING:
+                    push([*base, TypedAction(op="nudge", obj=a.obj, category=None,
+                                             relation="away_from", anchor=a.anchor,
+                                             amount=amount)])
+    # 6. keep an earlier relation from the other side: the touched object is its anchor
+    for c in holding_claims(task, scene, earlier, touched):
+        if c.anchor in touched and c.subject != c.anchor:
+            for rel in ("near", "beside", "left_of", "right_of"):
+                side = redeclare(RelationClaim(subject=c.anchor, relation=rel, anchor=c.subject))
+                push([*acts, side])
+                push([side, *acts])
     return out[:MAX_CANDIDATES]
+
+
+def backtrack(scorer: Scorer, task: Task, replies: list, t: int) -> list | None:
+    """Change one earlier turn so that turn t can pass; returns replies[:t+1] or None."""
+    used = 0
+    for u in range(t - 1, -1, -1):
+        before = scenes_before(task, replies[:u])[-1]
+        for alt in candidates(task, before, replies[:u], replies[u]):
+            if used >= MAX_BACKTRACK_REPLAYS:
+                return None
+            prefix = [*replies[:u], alt, *replies[u + 1:t]]
+            used += 1
+            if not all(scorer.passes(prefix)[u:]):
+                continue
+            scene = scenes_before(task, prefix)[-1]
+            for cand in [replies[t], *candidates(task, scene, prefix, replies[t])]:
+                if used >= MAX_BACKTRACK_REPLAYS:
+                    return None
+                used += 1
+                if executor.execute(task.room, scenes_before(task, prefix), cand,
+                                    {e.category: e for e in task.catalogue}).notes:
+                    continue  # infeasible: no need to score it
+                if scorer.passes([*prefix, cand])[t]:
+                    return [*prefix, cand]
+    return None
 
 
 class Scorer:
@@ -178,11 +227,15 @@ def scenes_before(task: Task, replies: list) -> list[Scene]:
 
 def solve_dialogue(args: tuple[Path, Path, str]) -> tuple[str, list, list[int], int, list]:
     tasks_dir, drafts_dir, did = args
-    task = next(t for t in ev.load_tasks(tasks_dir) if t.dialogue.id == did)
+    task = Task.model_validate_json((tasks_dir / f"{did}.task.json").read_text("utf-8"))
     draft = run.load_oracle(drafts_dir, task)
     replies = [t.reply for t in draft.turns]
     with tempfile.TemporaryDirectory() as tmp:
-        scorer = Scorer(tasks_dir, task, Path(tmp))
+        only = Path(tmp) / "tasks"
+        (only / ev.GOLD_DIR).mkdir(parents=True)
+        shutil.copy(tasks_dir / f"{did}.task.json", only)
+        shutil.copy(ev.gold_path(tasks_dir, did), only / ev.GOLD_DIR)
+        scorer = Scorer(only, task, Path(tmp) / "work")
         ok = scorer.passes(replies)
         unsolved: list[int] = []
         why: list[str] = []
@@ -200,6 +253,12 @@ def solve_dialogue(args: tuple[Path, Path, str]) -> tuple[str, list, list[int], 
                     replies[t] = cand
                     found = True
                     break
+            if not found and t > 0 and all(ok[:t]):
+                better = backtrack(scorer, task, replies, t)
+                if better is not None:
+                    replies[: t + 1] = better
+                    found = True
+                    why.append(f"turn {t}: solved by changing an earlier turn")
             if not found:
                 unsolved.append(t)
                 s = scorer.score([*prefix, replies[t]])[t]
