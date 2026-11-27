@@ -2,6 +2,7 @@
 UV ?= uv
 RUN ?= pilot
 SEEDS ?= 2
+MODELS ?= flash
 WORKERS ?= 16
 
 .PHONY: test lint check-gold run-pilot evaluate stats figures all
@@ -18,7 +19,7 @@ check-gold:
 # Real model calls: all four conditions on the dev split, provider pinned (see c5/run.py).
 run-pilot:
 	$(UV) run python -m c5.run --backend openrouter --tasks-dir tasks --split dev \
-		--models flash --seeds $(SEEDS) --workers $(WORKERS) --run-id $(RUN)
+		--models $(MODELS) --seeds $(SEEDS) --workers $(WORKERS) --run-id $(RUN)
 
 # Score one run directory: make evaluate RUN=pilot
 evaluate:

@@ -51,6 +51,7 @@ from pydantic import BaseModel, ValidationError
 
 from c5 import agents, checker, executor
 from c5.llm import FakeModel, LLMClient, OpenRouterBackend, strict_schema
+from c5.models import resolve as resolve_model
 from c5.scene import (
     Attempt,
     AttemptKind,
@@ -70,14 +71,6 @@ from c5.scene import (
 CONDITIONS = ("A", "A+C", "B0", "B")
 FEEDBACK_CONDITIONS = frozenset({"A+C", "B"})
 MAX_CHECKER_RETRIES = 2
-# Short names for the CLI. Slugs are pinned in docs/prereg.md at freeze (price/slug unconfirmed).
-MODEL_ALIASES = {"flash": "deepseek/deepseek-v4-flash-0731", "fake": "fake"}
-# OpenRouter provider tag all calls are pinned to (no fallback). Chosen from the providers that
-# serve the Flash slug with structured outputs and seed at fp8; confirm in docs/prereg.md.
-DEFAULT_PROVIDER = "deepinfra/fp8"
-# Sampling temperature for real runs (conventions.md: non-zero, so seeds give different samples).
-# Same value in every condition and for every model; pin it in docs/prereg.md.
-DEFAULT_TEMPERATURE = 0.7
 
 # (room, committed scenes s_0..s_t, model output, catalogue) -> next scene + reports
 ApplyFn = Callable[
@@ -106,7 +99,7 @@ def run_turn(
     model: str,
     condition: str,
     seed: int,
-    temperature: float,
+    temperature: float | None,
     task: Task,
     turn_idx: int,
     scene: Scene,
@@ -230,7 +223,7 @@ def committed_claims(log: TurnLog) -> list[RelationClaim]:
 
 def run_cell(
     client: LLMClient, run_dir: Path, *, model: str, condition: str, seed: int, task: Task,
-    temperature: float = 0.0, apply_fn: ApplyFn = executor.execute,
+    temperature: float | None = 0.0, apply_fn: ApplyFn = executor.execute,
     check_fn: CheckFn = checker.check,
 ) -> int:
     """Run (or resume) one cell. Returns the number of turns executed in this call."""
@@ -297,7 +290,7 @@ def write_manifest(run_dir: Path, config: dict[str, Any], run_id: str) -> None:
 def run_experiment(
     client: LLMClient, tasks: list[Task], *, models: list[str], conditions: list[str],
     seeds: list[int], runs_dir: Path, run_id: str | None = None, split: str | None = None,
-    temperature: float = DEFAULT_TEMPERATURE, apply_fn: ApplyFn = executor.execute,
+    temperature: float | None = None, apply_fn: ApplyFn = executor.execute,
     check_fn: CheckFn = checker.check, workers: int = 1,
 ) -> tuple[Path, int]:
     """Run every cell. ``workers`` > 1 runs that many cells at once (threads).
@@ -305,11 +298,12 @@ def run_experiment(
     A cell's turns always run in order, and each cell writes only its own JSONL file, so the
     logs do not depend on ``workers``; it is deliberately not part of the manifest config.
     """
+    pin_for = getattr(client.backend, "pin_for", None)
     config = {
         "split": split, "models": models, "conditions": conditions, "seeds": seeds,
         "dialogues": [t.dialogue.id for t in tasks], "temperature": temperature,
         "backend": type(client.backend).__name__,
-        "provider": getattr(client.backend, "provider_pin", None),
+        "provider": {m: pin_for(m) for m in models} if pin_for else None,
     }
     run_id = run_id or default_run_id(config)
     run_dir = runs_dir / run_id
@@ -428,10 +422,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--backend", choices=["fake", "openrouter", "oracle"], default="fake",
                    help="oracle: replay <tasks-dir>/oracle/*.oracle.json, no model is called")
     p.add_argument("--cache", type=Path, default=None)
-    p.add_argument("--temperature", type=float, default=DEFAULT_TEMPERATURE)
-    p.add_argument("--provider", default=DEFAULT_PROVIDER,
-                   help="OpenRouter provider tag every call is pinned to, no fallback "
-                        "(openrouter backend only); 'any' leaves routing to OpenRouter")
+    p.add_argument("--temperature", type=float, default=None,
+                   help="default: not sent, each model uses its own default")
+    p.add_argument("--provider", default=None,
+                   help="override every model's provider pin (openrouter backend only); "
+                        "'any' leaves routing to OpenRouter (default: c5/models.py)")
     p.add_argument("--workers", type=int, default=1,
                    help="cells to run at once; does not change the logs")
     args = p.parse_args(argv)
@@ -458,7 +453,9 @@ def main(argv: list[str] | None = None) -> int:
         from dotenv import load_dotenv
 
         load_dotenv()
-        pin = None if args.provider.lower() in ("", "any", "none") else args.provider
+        pin = args.provider
+        if pin is not None and pin.lower() in ("", "any", "none"):
+            pin = "any"
         backend: Any = OpenRouterBackend(provider_pin=pin)
     else:
         backend = FakeModel()
@@ -468,7 +465,7 @@ def main(argv: list[str] | None = None) -> int:
     if not tasks:
         print(f"no tasks for split {args.split!r} in {args.tasks_dir}", file=sys.stderr)
         return 1
-    models = [MODEL_ALIASES.get(m, m) for m in args.models]
+    models = [resolve_model(m) for m in args.models]
     start = client.totals()
     t0 = time.perf_counter()
     run_dir, executed = run_experiment(
