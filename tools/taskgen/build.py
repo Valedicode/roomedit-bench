@@ -3,6 +3,8 @@
 Usage: python build.py <out_dir> <room>:<count> ... [--seed=N] [--start=N]
 
 --start numbers the first dialogue of each room (default 1).
+--split=dev marks the drafts as dev (default test). --need-forbid keeps only dialogues with at
+least one forbid constraint.
 """
 
 from __future__ import annotations
@@ -231,7 +233,7 @@ def write(st, did, out: Path):
         "dialogue": {
             "id": did,
             "room_id": room.id,
-            "split": "test",
+            "split": SPLIT,
             "turns": [
                 {"idx": i, "text": p["text"], "type": p["type"]} for i, p in enumerate(st.turns)
             ],
@@ -259,13 +261,21 @@ def write(st, did, out: Path):
     (out / "meta" / f"{did}.json").write_text(json.dumps(meta) + "\n", newline="\n")
 
 
+SPLIT = "test"
+
+
 def main():
+    global SPLIT
     out = Path(sys.argv[1])
-    seed, start = 0, 1
+    seed, start, need_forbid = 0, 1, False
     plan = []
     for a in sys.argv[2:]:
         if a.startswith("--seed="):
             seed = int(a.split("=")[1])
+        elif a.startswith("--split="):
+            SPLIT = a.split("=")[1]
+        elif a == "--need-forbid":
+            need_forbid = True
         elif a.startswith("--start="):
             start = int(a.split("=")[1])
         else:
@@ -284,6 +294,10 @@ def main():
                 continue
             st, local = r
             if sum(1 for p in st.turns if p["level"] == 2) < 2:
+                continue
+            if need_forbid and not any(
+                c["kind"] == "forbid" for p in st.turns for c in p["gold"]["constraints"]
+            ):
                 continue
             made += 1
             counts = local
