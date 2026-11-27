@@ -2,19 +2,19 @@
 
 ## Task set
 
-The test split has 81 dialogues (418 turns) in 14 rooms. The dev split has 7 dialogues
-(28 turns) in 4 rooms and is used only for the pilot. Task files, gold constraints and
+The test split has 78 dialogues (403 turns) in 12 rooms. The dev split has 10 dialogues
+(43 turns) in 6 rooms and is used only for piloting. Task files, gold constraints and
 oracle replies are in `tasks/`. The gold format and the authoring rules are in
 `docs/gold-format.md`.
 
 | Turn type | simple | constraint | reference | correction | add | delete | swap | undo |
 |---|---|---|---|---|---|---|---|---|
-| Test turns | 76 | 70 | 59 | 64 | 50 | 35 | 26 | 38 |
+| Test turns | 71 | 68 | 56 | 62 | 49 | 35 | 25 | 37 |
 
 ### Construction
 
-- **Individually drafted dialogues (7):** `studio_01`, `studio_02`, `lounge_01`, `workroom_01`,
-  `workroom_02`, `kitchen_01` and `kitchen_02`. Each was drafted one at a time on a
+- **Individually drafted dialogues (4 in test):** `workroom_01`, `workroom_02`, `kitchen_01`
+  and `kitchen_02`. Each was drafted one at a time on a
   separately designed room. They aim at hard turns: little free floor, several constraints still
   standing from earlier turns, and objects of the same category that must be told apart.
 - **Generated dialogues (74):** the rest were drafted with the seeded generator in
@@ -60,10 +60,10 @@ oracle replies are in `tasks/`. The gold format and the authoring rules are in
 
 - `check-gold` reports no problems on all 88 task files.
 - Each test dialogue's oracle replies were replayed through the executor and checker and
-  scored with `c5/evaluate.py`. In all 418 test turns every goal is met, the scene is
+  scored with `c5/evaluate.py`. In all 403 test turns every goal is met, the scene is
   physically valid and every standing constraint is kept.
-- **Test dialogues seen by a model before the freeze:** `studio_01`, `studio_02` and
-  `lounge_01` were run in a mini-pilot (DeepSeek V4 Flash, all four conditions, 2 seeds).
+- **Moved from test to dev:** `studio_01`, `studio_02` and `lounge_01` (drafted like the
+  four above) were run in a mini-pilot (DeepSeek V4 Flash, all four conditions, 2 seeds).
   After seeing the results, the preamble gained the line that "next to" means beside, and
-  the difficulty level of these three was kept for the rest of the test set. No other test
-  dialogue was run on a model.
+  the difficulty level of these three was kept for the test set. They are therefore in dev.
+  No test dialogue has been run on a model.
