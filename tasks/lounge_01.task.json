@@ -33,7 +33,7 @@
   "dialogue": {
     "id": "lounge_01",
     "room_id": "lounge_room",
-    "split": "test",
+    "split": "dev",
     "turns": [
       {"idx": 0, "text": "Move the dining chair nearest the door next to the sideboard.", "type": "simple"},
       {"idx": 1, "text": "Turn the armchair by the east wall to face the sofa.", "type": "simple"},

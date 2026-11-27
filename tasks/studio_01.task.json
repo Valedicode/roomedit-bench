@@ -29,7 +29,7 @@
   "dialogue": {
     "id": "studio_01",
     "room_id": "studio_room",
-    "split": "test",
+    "split": "dev",
     "turns": [
       {"idx": 0, "text": "Move the nightstand to the other side of the bed.", "type": "simple"},
       {"idx": 1, "text": "Put the bench at the foot of the bed.", "type": "simple"},
