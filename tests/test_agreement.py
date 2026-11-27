@@ -113,6 +113,16 @@ def test_negated_relations_are_the_complement(room, scene):
 
 
 @SETTINGS
+@given(rooms(), scenes(), coordinate(-0.1, 0.1), coordinate(-0.1, 0.1))
+def test_in_place_of_agrees_with_takes_place_of(room, before, dx, dz):
+    a, b = before.objects[0], before.objects[1]
+    moved = a.model_copy(update={"x": b.x + dx, "z": b.z + dz})
+    after = before.model_copy(update={"objects": [moved, *before.objects[2:]]})
+    got = checker_says("in_place_of", moved, b.id, room, before, after)
+    assert got == ev.takes_place_of(moved, b)
+
+
+@SETTINGS
 @given(rooms(), scenes(), coordinate(-1.0, 1.0), coordinate(-1.0, 1.0))
 def test_relative_relations_agree(room, before, dx, dz):
     a0, b = before.objects[0], before.objects[1]

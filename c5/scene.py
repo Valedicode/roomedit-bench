@@ -44,6 +44,7 @@ Relation = Literal[
     "not_beside",
     "not_in_front_of",
     "not_behind",
+    "in_place_of",
 ]
 NEGATION = "not_"  # not_X holds exactly when X does not
 NEGATABLE = ("near", "beside", "in_front_of", "behind")

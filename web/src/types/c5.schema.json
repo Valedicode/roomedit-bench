@@ -367,7 +367,8 @@
             "not_near",
             "not_beside",
             "not_in_front_of",
-            "not_behind"
+            "not_behind",
+            "in_place_of"
           ],
           "title": "Relation",
           "type": "string"
@@ -660,7 +661,8 @@
                 "not_near",
                 "not_beside",
                 "not_in_front_of",
-                "not_behind"
+                "not_behind",
+                "in_place_of"
               ],
               "type": "string"
             },

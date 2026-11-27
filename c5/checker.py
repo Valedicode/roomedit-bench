@@ -56,6 +56,7 @@ FACING_DEG = 15.0
 AGAINST_WALL_M = 0.05
 AGAINST_WALL_DEG = 5.0
 RELATIVE_DELTA_M = 0.10
+SAME_PLACE_M = 0.05  # in_place_of: centre within 0.05 m (relations.md, takes_place_of)
 COLLISION_M = 0.02
 BOUNDS_M = 0.01
 DOOR_PATH_M = 0.80
@@ -73,6 +74,7 @@ DIRECTIONAL = {
     "behind": (np.array([0.0, -1.0]), "back"),
 }
 RELATIVE = frozenset({"away_from", "toward"})
+ONE_TURN = RELATIVE | {"in_place_of"}  # judged against the scene before the turn, never carried
 
 Anchor = Box | str  # a Box, or a wall name
 
@@ -350,6 +352,20 @@ def _negated(
     return _record("unsatisfied", "intent", ids, "forbidden_relation", f"{text}: {fix}")
 
 
+def _in_place(c: RelationClaim, a: Box, before: Scene, text: str) -> FeedbackRecord:
+    ids = [a.id, c.anchor or ""]
+    b0 = next((o for o in before.objects if o.id == c.anchor), None)
+    if b0 is None or c.anchor == c.subject:
+        return _record("unsatisfied", "intent", ids, "unknown_id",
+                       f"{text}: the anchor must be another object of the scene before this turn")
+    dist = math.hypot(a.x - b0.x, a.z - b0.z)
+    if dist <= SAME_PLACE_M + EPS:
+        return _record("satisfied", "intent", ids)
+    return _record("unsatisfied", "intent", ids, "wrong_place",
+                   f"{text}: {a.id}'s centre is {dist:.2f} m from where {c.anchor} was "
+                   f"> {SAME_PLACE_M:.2f} m; move {a.id} to ({b0.x:.2f}, {b0.z:.2f})")
+
+
 def evaluate_claim(c: RelationClaim, room: Room, before: Scene, after: Scene) -> FeedbackRecord:
     """Judge one declared claim on ``after`` (relative claims compare with ``before``)."""
     text = claim_text(c)
@@ -363,6 +379,8 @@ def evaluate_claim(c: RelationClaim, room: Room, before: Scene, after: Scene) ->
             return _record("unsatisfied", "intent", [a.id, c.anchor], "anchor_not_wall",
                            f"{text}: the anchor must be a wall ({', '.join(WALLS)}) or empty")
         return _against_wall(a, c.anchor, room, text)
+    if c.relation == "in_place_of":  # the anchor may be gone now: it is looked up in before
+        return _in_place(c, a, before, text)
     if c.anchor is None:
         return _record("unsatisfied", "intent", [a.id], "missing_anchor",
                        f"{text}: {c.relation} needs an anchor")
@@ -485,7 +503,7 @@ def check_monotonicity(
     out, seen = [], set()
     for c in earlier:
         key = (c.subject, c.relation, c.anchor)
-        if key in seen or c.relation in RELATIVE or c.subject in targets:
+        if key in seen or c.relation in ONE_TURN or c.subject in targets:
             continue
         seen.add(key)
         if evaluate_claim(c, room, before, before).status != "satisfied":

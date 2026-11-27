@@ -399,3 +399,17 @@ def test_negated_relation_still_needs_a_known_anchor():
     rec = judge("not_near", box(), None, anchor="nothing")
     assert rec.status == "unsatisfied" and rec.failure_mode == "unknown_id"
 
+
+# ---------------------------------------------------------------- in_place_of
+
+
+def test_in_place_of_looks_the_anchor_up_before_the_turn():
+    plant = box("plant", x=1.0, z=1.0, w=0.4, d=0.4, cat="plant")
+    before = scene(box("a", 4.0, 3.0), plant)
+    claim = RelationClaim(subject="a", relation="in_place_of", anchor="plant")
+    there = scene(box("a", 1.04, 1.0))  # plant deleted
+    assert ck.evaluate_claim(claim, ROOM, before, there).status == "satisfied"
+    off = scene(box("a", 1.2, 1.0))
+    rec = ck.evaluate_claim(claim, ROOM, before, off)
+    assert rec.status == "unsatisfied" and rec.failure_mode == "wrong_place"
+    assert ck.check_monotonicity(ROOM, there, off, [claim], set()) == []
