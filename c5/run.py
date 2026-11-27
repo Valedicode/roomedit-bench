@@ -403,6 +403,19 @@ def run_oracle(
 # ------------------------------------------------------------------------- CLI
 
 
+FREEZE_TAG = "v-freeze"
+
+
+def is_frozen() -> bool:
+    """Whether the freeze tag exists in the repository the code runs from."""
+    try:
+        out = subprocess.run(["git", "tag", "--list", FREEZE_TAG], capture_output=True, text=True,
+                             check=True, cwd=Path(__file__).parent)
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    return out.stdout.strip() == FREEZE_TAG
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="c5.run", description=__doc__.split("\n")[0])
     p.add_argument("--split", default="dev")
@@ -422,6 +435,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--workers", type=int, default=1,
                    help="cells to run at once; does not change the logs")
     args = p.parse_args(argv)
+
+    # No model may see the test split before the pre-registration is frozen.
+    if args.backend == "openrouter" and args.split != "dev" and not is_frozen():
+        print(f"refusing to call a model on split {args.split!r}: tag {FREEZE_TAG} does not "
+              "exist yet (only --split dev may run before the freeze)", file=sys.stderr)
+        return 1
 
     if args.backend == "oracle":
         tasks = load_tasks(args.tasks_dir, args.split)
