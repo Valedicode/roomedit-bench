@@ -33,6 +33,8 @@ from scipy import ndimage
 
 from c5.scene import (
     MAX_TYPED_ACTIONS,
+    NEGATABLE,
+    NEGATION,
     Box,
     Door,
     OracleDialogue,
@@ -558,6 +560,9 @@ def check_gold(task: Task, gold: GoldDialogue) -> list[str]:
             for role, ref in (("subject", c.subject), ("anchor", c.anchor)):
                 if ref is not None and ref not in WALLS and (msg := ref_problem(ref, t)):
                     problems.append(f"{where}: {role} {msg}")
+            if c.predicate.startswith(NEGATION):
+                problems.append(f"{where}: write {c.predicate} as kind forbid with the "
+                                "positive predicate")
             if c.predicate in ("exists", "absent"):
                 if c.anchor is not None:
                     problems.append(f"{where}: {c.predicate} takes no anchor")
@@ -646,6 +651,7 @@ def _draft_turn(
     """One obvious typed action per edit constraint, using the mapping table of section 7."""
     t = g.turn_idx
     edits = [c for c in g.constraints if c.kind == "edit"]
+    forbids = [c for c in g.constraints if c.kind == "forbid"]
 
     def new_here(ref: str | None) -> bool:
         new = parse_new_ref(ref)
@@ -706,6 +712,14 @@ def _draft_turn(
             actions.append(_action("rotate", obj=a, relation="facing", anchor=b))
         else:
             actions.append(_action("move", obj=a, relation=c.predicate, anchor=b))
+    for c in forbids:  # after the edits, so their relations are kept while moving away
+        a, b = name(c.subject), name(c.anchor)
+        if c.predicate not in NEGATABLE:
+            notes.append(f"turn {t}, {c.id}: forbid {c.predicate} has no negated relation")
+        elif a is None or b is None:
+            notes.append(f"turn {t}, {c.id}: no drafted add names its object; write it by hand")
+        else:
+            actions.append(_action("move", obj=a, relation=NEGATION + c.predicate, anchor=b))
     return actions
 
 

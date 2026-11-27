@@ -60,7 +60,7 @@ export interface PoseUpdate {
 
 export interface RelationClaim {
   subject: string;
-  relation: "near" | "beside" | "left_of" | "right_of" | "in_front_of" | "behind" | "facing" | "against_wall" | "away_from" | "toward";
+  relation: "near" | "beside" | "left_of" | "right_of" | "in_front_of" | "behind" | "facing" | "against_wall" | "away_from" | "toward" | "not_near" | "not_beside" | "not_in_front_of" | "not_behind";
   anchor: string | null;
 }
 
@@ -110,7 +110,7 @@ export interface TypedAction {
   obj: string | null;
   /** Category of the object to add (add only). */
   category: string | null;
-  relation: "near" | "beside" | "left_of" | "right_of" | "in_front_of" | "behind" | "facing" | "against_wall" | "away_from" | "toward" | null;
+  relation: "near" | "beside" | "left_of" | "right_of" | "in_front_of" | "behind" | "facing" | "against_wall" | "away_from" | "toward" | "not_near" | "not_beside" | "not_in_front_of" | "not_behind" | null;
   anchor: string | null;
   /** Metres for move/nudge, degrees for rotate. */
   amount: number | null;

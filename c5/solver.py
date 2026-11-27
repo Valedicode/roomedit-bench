@@ -26,6 +26,9 @@ Per op:
 * ``delete(obj)`` removes it. ``swap(obj, anchor)`` exchanges centres, each keeps its yaw.
 * ``undo`` needs the scene history and is handled by the executor.
 
+A negated relation (``not_near`` ...) is searched like any other; with ``move`` it takes the
+smallest change that makes the positive relation false.
+
 ``amount`` is ignored for ``move`` (the relation decides the pose).
 
 Multi-action replies: the executor solves a reply's actions in order. ``keep`` carries the
@@ -43,7 +46,15 @@ import numpy as np
 
 from c5 import checker as ck
 from c5 import geometry as geo
-from c5.scene import Box, CatalogueEntry, RelationClaim, Room, Scene, TypedAction
+from c5.scene import (
+    NEGATION,
+    Box,
+    CatalogueEntry,
+    RelationClaim,
+    Room,
+    Scene,
+    TypedAction,
+)
 
 WALL_YAW = {"north": 0.0, "south": 180.0, "west": 90.0, "east": 270.0}
 NUDGE_STEP_M = 0.01
@@ -235,7 +246,7 @@ def _check_anchor(scene: Scene, a: TypedAction) -> str | None:
     anchor = _resolve(scene, a.anchor)
     if anchor is None:
         return f"no object or wall with id {a.anchor!r}"
-    if a.relation in ck.DIRECTIONAL and not ck.has_front(anchor):
+    if a.relation.removeprefix(NEGATION) in ck.DIRECTIONAL and not ck.has_front(anchor):
         return f"{a.anchor} has no front, so {a.relation} is undefined"
     return None
 
