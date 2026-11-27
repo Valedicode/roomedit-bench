@@ -58,6 +58,7 @@ RELATIVE_DELTA_M = 0.10
 COLLISION_M = 0.02
 BOUNDS_M = 0.01
 DOOR_PATH_M = 0.80
+MULTI_DOOR_SHARE = 0.5  # several doors: a door's region >= half the largest (relations.md)
 GRID_M = 0.05
 DOOR_START_M = 0.50
 
@@ -125,7 +126,10 @@ def door_start(door: Door, room: Room) -> tuple[float, float]:
 
 
 def door_blocked(room: Room, objects: list[Box], door: Door) -> bool | None:
-    """True if the door's walkable region is not (one of) the largest; None if undefined."""
+    """True if the door's walkable region is too small; None if undefined.
+
+    With one door it must be (one of) the largest region; with several, at least half its size.
+    """
     grid = geo.walkable(room, objects, DOOR_PATH_M, GRID_M)
     i, j = geo.cell_of(door_start(door, room), GRID_M)  # nearest grid point
     if not (0 <= i < grid.shape[0] and 0 <= j < grid.shape[1]):
@@ -135,7 +139,8 @@ def door_blocked(room: Room, objects: list[Box], door: Door) -> bool | None:
     labels, _ = ndimage.label(grid)  # 4-connected, like geometry.reachable
     sizes = np.bincount(labels.ravel())
     sizes[0] = 0  # background
-    return bool(sizes[labels[i, j]] < sizes.max())
+    share = MULTI_DOOR_SHARE if len(room.doors) > 1 else 1.0
+    return bool(sizes[labels[i, j]] < share * sizes.max())
 
 
 # ------------------------------------------------------------------ helpers

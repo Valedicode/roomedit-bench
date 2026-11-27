@@ -369,3 +369,17 @@ def test_reply_claims_and_targets_cover_every_action():
     undo = TypedAction(op="undo", obj=None, category=None, relation=None, anchor=None,
                        amount=None)
     assert ck.is_undo(TypedReply(actions=[undo]))
+
+
+@pytest.mark.parametrize(("shelf_z", "two_doors", "blocked"), [
+    (2.2, True, False),   # south part over half of the north part
+    (2.8, True, True),    # far under half
+    (2.2, False, True),   # one door: it must be in the largest part
+])
+def test_door_rule_depends_on_the_number_of_doors(shelf_z, two_doors, blocked):
+    south = Door(id="door_1", wall="south", offset=1.0, width=0.9)
+    north = Door(id="door_2", wall="north", offset=2.0, width=0.9)
+    room = Room(id="r4", width=4, depth=4, doors=[south, north] if two_doors else [south])
+    shelf = box("shelf", x=1.605, z=shelf_z, w=3.21, d=0.4, cat="shelf")
+    assert ck.door_blocked(room, [shelf], south) is blocked
+

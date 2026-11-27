@@ -76,6 +76,7 @@ WALL_CLEARANCE_M = PATH_WIDTH_M / 2
 # Grid points sit at multiples of GRID_M from the room's corner origin, edges included; a door's
 # start point snaps to the nearest one. Regions are 4-connected (scipy structure of rank 1).
 GRID_CONNECTIVITY = 1
+SEVERAL_DOORS_SHARE = 0.5  # door path: with two or more doors, half the largest region will do
 # Categories without a meaningful front (authoring rule 5). Walls are treated as frontless too:
 # beside a wall reduces to near, and directional relations to a wall never hold.
 FRONTLESS = frozenset({"lamp", "round_table"})
@@ -396,21 +397,25 @@ def walkable(room: Room, scene: Scene) -> tuple[np.ndarray, np.ndarray, np.ndarr
 
 
 def blocked_doors(room: Room, scene: Scene) -> list[str]:
-    """Doors whose start point is not in the largest walkable region (ties count as largest)."""
+    """Doors whose start point lies in no walkable region large enough.
+
+    A room with one door needs the largest region (ties count as largest); a room with several
+    doors needs a region at least half the size of the largest.
+    """
     if not room.doors:
         return []
     ok, xs, zs = walkable(room, scene)
     labels, _ = ndimage.label(ok, structure=ndimage.generate_binary_structure(2, GRID_CONNECTIVITY))
     sizes = np.bincount(labels.ravel())
     sizes[0] = 0  # background (not walkable)
-    largest = int(sizes.max())
+    needed = int(sizes.max()) * (SEVERAL_DOORS_SHARE if len(room.doors) > 1 else 1.0)
     out = []
     for door in room.doors:
         sx, sz = door_start(door, room)
         i = min(max(int(round(sx / GRID_M)), 0), len(xs) - 1)
         j = min(max(int(round(sz / GRID_M)), 0), len(zs) - 1)
         region = int(labels[i, j])
-        if region == 0 or sizes[region] < largest:
+        if region == 0 or sizes[region] < needed:
             out.append(door.id)
     return out
 
