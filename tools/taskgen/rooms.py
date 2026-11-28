@@ -297,6 +297,26 @@ ROOMS = {
             obj("plant_1", "plant", ("near", "south"), ("near", "west"), yaw=[0]),
         ],
     ),
+    # dev only: a layout that no test room shares
+    "dev_study": dict(
+        w=4.6,
+        d=4.2,
+        doors=[("west", 2.0)],
+        catalogue=["chair", "lamp", "plant"],
+        objs=[
+            obj("desk_1", "desk", ("against_wall", "north")),
+            obj(
+                "chair_1", "chair", ("in_front_of", "desk_1"), ("near", "desk_1"), yaw="face:desk_1"
+            ),
+            obj("shelf_1", "shelf", ("against_wall", "east")),
+            obj("shelf_2", "shelf", ("against_wall", "south")),
+            obj("armchair_1", "armchair", ("against_wall", "south")),
+            obj("side_table_1", "side_table", ("near", "armchair_1"), yaw=[0]),
+            obj("lamp_1", "lamp", ("near", "desk_1"), yaw=[0]),
+            obj("plant_1", "plant", ("near", "north"), ("near", "east"), yaw=[0]),
+            obj("chair_2", "chair", ("near", "shelf_1"), yaw="face:desk_1"),
+        ],
+    ),
     "guest_room": dict(
         w=4.2,
         d=4.0,
