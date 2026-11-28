@@ -410,8 +410,8 @@ def test_manifest_records_the_provider_pin(tmp_path, task):
         LLMClient(backend, tmp_path / "c.sqlite"), [task], models=["m"], conditions=["A"],
         seeds=[1], runs_dir=tmp_path / "runs", run_id="p", check_fn=silent_check,
         apply_fn=quiet_execute)
-    assert json.loads((run_dir / "manifest.json").read_text())["config"]["provider"] == (
-        "deepinfra/fp8")
+    assert json.loads((run_dir / "manifest.json").read_text())["config"]["provider"] == {
+        "m": "deepinfra/fp8"}
 
 
 MOVE_CHAIR = ('{"updates":[{"id":"chair_1","x":2.0,"z":2.0,"yaw_deg":null}],"adds":[],'
