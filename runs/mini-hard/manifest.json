@@ -1,0 +1,36 @@
+{
+  "config": {
+    "backend": "OpenRouterBackend",
+    "conditions": [
+      "A",
+      "A+C",
+      "B0",
+      "B"
+    ],
+    "dialogues": [
+      "lounge_01",
+      "studio_01",
+      "studio_02"
+    ],
+    "models": [
+      "deepseek/deepseek-v4-flash-0731"
+    ],
+    "provider": "deepinfra/fp8",
+    "seeds": [
+      1,
+      2
+    ],
+    "split": "test",
+    "temperature": 0.7
+  },
+  "created": "2026-11-25T05:46:52.227761+00:00",
+  "git": {
+    "dirty": true,
+    "sha": "d8b10d8ed19e92c896ba72ef2b512c4576e7d136"
+  },
+  "python": "3.12.16",
+  "resumed": [
+    "2026-11-25T05:55:32.297594+00:00"
+  ],
+  "run_id": "mini-hard"
+}
