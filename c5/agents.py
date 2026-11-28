@@ -82,7 +82,9 @@ object, and the same edit may remove or move it.
 Rules for every edit
 - No two objects may overlap by more than 0.02 m.
 - Every object stays inside the room, with at most 0.01 m outside.
-- Every door keeps a walking path at least 0.80 m wide into the main floor area.
+- Every door keeps a walking path at least 0.80 m wide into the main floor area. \
+In a room with several doors, an area at least half as large as the largest one also \
+counts.
 - Change only what the instruction asks for and leave every other object where it is. Never \
 remove an object unless the instruction asks for it.
 - Words like "it", "that one" or "the chair you just moved" refer to earlier turns; use the \
