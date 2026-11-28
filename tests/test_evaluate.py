@@ -819,3 +819,59 @@ def test_oracle_replay_of_the_fixture_meets_every_goal(tmp_path):
     assert all(t.all_goal for t in cell.turns)
     # a correct run also keeps what earlier turns established
     assert [t.standing for t in cell.turns] == [{}, {"c1": True}, {"c1": True}]
+
+
+# ------------------------------------------------------------------ re-annotation agreement
+
+
+def test_sample_is_seeded_and_stays_in_the_split():
+    base = load(OFFICE / "office_07.task.json")
+    tasks = []
+    for i in range(12):
+        t = json.loads(json.dumps(base))
+        t["dialogue"]["id"] = f"d_{i:02d}"
+        t["dialogue"]["split"] = "test" if i < 9 else "dev"
+        tasks.append(Task.model_validate(t))
+    draw = ev.sample_dialogues(tasks, "test", 5, 1130)
+    assert draw == ev.sample_dialogues(tasks, "test", 5, 1130) and len(draw) == 5
+    assert all(int(d[2:]) < 9 for d in draw)  # dev dialogues are never drawn
+    assert ev.sample_dialogues(tasks, "test", 50, 1) == [f"d_{i:02d}" for i in range(9)]
+
+
+def test_identical_gold_with_other_ids_agrees_fully():
+    _, g = office()
+    saved = ev.GoldDialogue.model_validate(g)
+    for t in g["turns"]:
+        for c in t.get("constraints", []):
+            c["id"] = "k" + c["id"]
+        t["ends"] = ["k" + e for e in t.get("ends", [])]
+    rows = ev.agree_dialogue(saved, ev.GoldDialogue.model_validate(g))
+    assert all(r.same for r in rows), [r.notes for r in rows]
+
+
+def test_disagreements_are_listed():
+    _, g = office()
+    saved = ev.GoldDialogue.model_validate(g)
+    c_(g, 1, 1)["predicate"] = "behind"
+    g["turns"][0]["targets"] = []
+    rows = ev.agree_dialogue(saved, ev.GoldDialogue.model_validate(g))
+    assert not rows[0].same and any(n.startswith("targets:") for n in rows[0].notes)
+    assert rows[1].matched == rows[1].saved - 1
+    assert any("only in yours: forbid behind" in n for n in rows[1].notes)
+
+
+def test_omitted_delta_equals_the_default():
+    a = con("away_from", "chair_1", "desk_1")
+    b = con("away_from", "chair_1", "desk_1", delta=0.10)
+    assert ev._key(a) == ev._key(b) != ev._key(con("away_from", "chair_1", "desk_1", delta=0.3))
+
+
+def test_agree_cli(tmp_path, capsys):
+    tdir = copy_office(tmp_path)
+    other = tmp_path / "reannotation"
+    other.mkdir()
+    shutil.copy(tdir / "gold" / "gold_office_07.json", other)
+    assert ev.main(["agree", str(other), "--tasks-dir", str(tdir)]) == 0
+    out = capsys.readouterr().out
+    assert "office_07: 5/5 turns agree" in out and "(agreement 100.0%)" in out
+
