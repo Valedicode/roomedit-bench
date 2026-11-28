@@ -3,6 +3,8 @@
     uv run python -m c5.evaluate check-gold [--tasks-dir tasks]
     uv run python -m c5.evaluate draft-oracle [--tasks-dir tasks] [--force]
     uv run python -m c5.evaluate score <run_dir> [--tasks-dir tasks] [--out scores.csv]
+    uv run python -m c5.evaluate sample [--split test] [--n 10] [--seed 1130]
+    uv run python -m c5.evaluate agree <other_dir> [--tasks-dir tasks]
 
 Only this module reads gold (``<tasks>/gold/gold_<dialogue_id>.json``, hard rule 2). It
 implements every relation, structural check and physical-validity test itself from
@@ -1111,6 +1113,90 @@ def score_run(run_dir: Path, tasks_dir: Path) -> tuple[list[CellScore], list[str
 # ------------------------------------------------------------------ CLI
 
 
+# ------------------------------------------------------------------ re-annotation agreement
+
+
+def sample_dialogues(tasks: Sequence[Task], split: str, n: int, seed: int) -> list[str]:
+    """A seeded draw of dialogue ids from one split, for the blind re-annotation."""
+    import random
+
+    ids = sorted(t.dialogue.id for t in tasks if t.dialogue.split == split)
+    return sorted(random.Random(seed).sample(ids, min(n, len(ids))))
+
+
+def _key(c: Constraint) -> tuple:
+    delta = c.delta
+    if c.predicate in RELATIVE and delta is None:
+        delta = DELTA_M  # an omitted delta is the default
+    return c.kind, c.predicate, c.subject, c.anchor, None if delta is None else round(delta, 3)
+
+
+@dataclass
+class TurnAgreement:
+    turn_idx: int
+    saved: int  # constraints in the saved gold
+    other: int  # constraints in the re-annotation
+    matched: int
+    same: bool  # constraints, targets, ends and undoes all agree
+    notes: list[str]
+
+
+def agree_turn(saved: GoldTurn, other: GoldTurn, id_map: dict[str, str]) -> TurnAgreement:
+    """Compare one turn. ``id_map`` maps re-annotation constraint ids to saved ids; it is
+    extended with this turn's matches so later ``ends`` can be compared."""
+    left = list(saved.constraints)
+    matched, extra = 0, []
+    for c in other.constraints:
+        hit = next((s for s in left if _key(s) == _key(c)), None)
+        if hit is None:
+            extra.append(c)
+            continue
+        left.remove(hit)
+        id_map[c.id] = hit.id
+        matched += 1
+    notes = [f"only in yours: {c.kind} {c.predicate}({c.subject}, {c.anchor})" for c in extra]
+    notes += [f"only in saved: {c.kind} {c.predicate}({c.subject}, {c.anchor})" for c in left]
+    if set(saved.targets) != set(other.targets):
+        notes.append(f"targets: saved {sorted(saved.targets)}, yours {sorted(other.targets)}")
+    ends = {id_map.get(e, f"?{e}") for e in other.ends}
+    if set(saved.ends) != ends:
+        notes.append(f"ends: saved {sorted(saved.ends)}, yours {sorted(other.ends)}")
+    if saved.undoes != other.undoes:
+        notes.append(f"undoes: saved {saved.undoes}, yours {other.undoes}")
+    return TurnAgreement(saved.turn_idx, len(saved.constraints), len(other.constraints), matched,
+                         not notes, notes)
+
+
+def agree_dialogue(saved: GoldDialogue, other: GoldDialogue) -> list[TurnAgreement]:
+    if [t.turn_idx for t in saved.turns] != [t.turn_idx for t in other.turns]:
+        raise ValueError(f"{other.dialogue_id}: needs the same turns as the saved gold")
+    id_map: dict[str, str] = {}
+    return [agree_turn(s, o, id_map) for s, o in zip(saved.turns, other.turns, strict=True)]
+
+
+def _agree_cmd(other_dir: Path, tasks_dir: Path) -> int:
+    paths = sorted(other_dir.glob("gold_*.json"))
+    if not paths:
+        print(f"no gold_*.json files in {other_dir}")
+        return 1
+    rows: list[TurnAgreement] = []
+    for path in paths:
+        other = GoldDialogue.model_validate_json(path.read_text("utf-8"))
+        turns = agree_dialogue(load_gold(tasks_dir, other.dialogue_id), other)
+        rows += turns
+        same = sum(t.same for t in turns)
+        print(f"{other.dialogue_id}: {same}/{len(turns)} turns agree")
+        for t in turns:
+            for note in t.notes:
+                print(f"  turn {t.turn_idx}: {note}")
+    saved, ours, hit = (sum(getattr(t, k) for t in rows) for k in ("saved", "other", "matched"))
+    dice = 2 * hit / (saved + ours) if saved + ours else 1.0
+    print(f"{len(paths)} dialogues, {len(rows)} turns: {sum(t.same for t in rows)} turns agree "
+          f"fully; constraints {hit} matched of {saved} saved and {ours} yours "
+          f"(agreement {dice:.1%})")
+    return 0
+
+
 def _check_gold_cmd(tasks_dir: Path) -> int:
     n, problems = check_gold_dir(tasks_dir)
     if n == 0:
@@ -1158,7 +1244,21 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("run_dir", type=Path)
     sc.add_argument("--tasks-dir", type=Path, default=Path("tasks"))
     sc.add_argument("--out", type=Path, default=None, help="CSV path (default: stdout)")
+    sa = sub.add_parser("sample", help="seeded draw of dialogues for the re-annotation")
+    sa.add_argument("--tasks-dir", type=Path, default=Path("tasks"))
+    sa.add_argument("--split", default="test")
+    sa.add_argument("--n", type=int, default=10)
+    sa.add_argument("--seed", type=int, default=1130)
+    ag = sub.add_parser("agree", help="compare re-annotated gold with the saved gold")
+    ag.add_argument("other_dir", type=Path, help="folder of gold_<dialogue_id>.json files")
+    ag.add_argument("--tasks-dir", type=Path, default=Path("tasks"))
     args = p.parse_args(argv)
+    if args.command == "sample":
+        for did in sample_dialogues(load_tasks(args.tasks_dir), args.split, args.n, args.seed):
+            print(did)
+        return 0
+    if args.command == "agree":
+        return _agree_cmd(args.other_dir, args.tasks_dir)
     if args.command == "check-gold":
         return _check_gold_cmd(args.tasks_dir)
     if args.command == "draft-oracle":
