@@ -300,3 +300,34 @@ def test_rotate_fallback_still_keeps_earlier_relations():
     assert sol.scene is not None
     assert holds("near", "chair", "desk", s, sol.scene)
     assert holds("facing", "chair", "desk", s, sol.scene)
+
+
+# ---------------------------------------------------------------- negated relations
+
+
+def test_move_not_near_takes_the_object_just_out_of_range():
+    start = box("chair", 3.1 + 0.2 + 0.25, 2.0)  # 0.2 m from the desk
+    before, after = solved(act("move", "chair", "not_near", "desk"), start, DESK)
+    assert holds("not_near", "chair", "desk", before, after)
+    assert get(after, "chair").x - start.x <= 0.35 + 1e-9
+    assert_clean(ROOM, before, after)
+
+
+def test_a_later_negated_action_keeps_the_earlier_relation():
+    lamp = box("lamp", 3.4, 2.0, w=0.3, d=0.3, cat="lamp")  # at the desk's left side
+    before = scene(box("chair", 4.5, 3.5), DESK, lamp)
+    first = sv.solve(ROOM, before, act("move", "chair", "beside", "desk"), CATALOGUE)
+    keep = [RelationClaim(subject="chair", relation="beside", anchor="desk")]
+    second = sv.solve(ROOM, first.scene, act("move", "chair", "not_near", "lamp"), CATALOGUE,
+                      keep=keep, turn_before=before)
+    assert second.scene is not None, second.reason
+    assert holds("beside", "chair", "desk", before, second.scene)
+    assert holds("not_near", "chair", "lamp", before, second.scene)
+
+
+def test_negated_directional_with_a_frontless_anchor_is_infeasible():
+    lamp = box("lamp", 3.4, 2.0, w=0.3, d=0.3, cat="lamp")
+    sol = sv.solve(ROOM, scene(box("chair", 4.5, 3.5), lamp),
+                   act("move", "chair", "not_in_front_of", "lamp"), CATALOGUE)
+    assert sol.scene is None and "no front" in sol.reason
+

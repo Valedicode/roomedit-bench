@@ -369,3 +369,33 @@ def test_reply_claims_and_targets_cover_every_action():
     undo = TypedAction(op="undo", obj=None, category=None, relation=None, anchor=None,
                        amount=None)
     assert ck.is_undo(TypedReply(actions=[undo]))
+
+
+# ---------------------------------------------------------------- negated relations
+
+
+@pytest.mark.parametrize("relation", ["near", "beside", "in_front_of", "behind"])
+def test_negated_relation_is_the_opposite_of_the_positive_one(relation):
+    desk = box("desk", x=2.5, z=2.0, w=1.2, d=0.6, cat="desk")
+    for x, z in [(3.6, 2.0), (2.5, 2.8), (2.5, 1.2), (4.8, 3.8)]:
+        a = box(x=x, z=z, w=0.5, d=0.5)
+        assert ok(judge("not_" + relation, a, desk)) is not ok(judge(relation, a, desk))
+
+
+def test_negated_relation_hint_says_what_to_change():
+    desk = box("desk", x=2.5, z=2.0, w=1.2, d=0.6, cat="desk")
+    rec = judge("not_near", box(x=3.5, z=2.0, w=0.5, d=0.5), desk)  # gap 0.15 m
+    assert rec.status == "unsatisfied" and rec.failure_mode == "forbidden_relation"
+    assert "0.35 m further from desk" in rec.repair_hint
+
+
+def test_negated_directional_is_unknown_for_a_frontless_anchor():
+    lamp = box("lamp", x=2.5, z=2.0, w=0.3, d=0.3, cat="lamp")
+    assert judge("not_in_front_of", box(x=2.5, z=3.0), lamp).status == "unknown"
+    assert judge("not_near", box(x=4.5, z=3.5), lamp).status == "satisfied"
+
+
+def test_negated_relation_still_needs_a_known_anchor():
+    rec = judge("not_near", box(), None, anchor="nothing")
+    assert rec.status == "unsatisfied" and rec.failure_mode == "unknown_id"
+

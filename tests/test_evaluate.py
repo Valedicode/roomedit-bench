@@ -350,6 +350,8 @@ CHECK_CASES = [
      "turn 1, c4: in_front_of must not use a wall as anchor (authoring rule 4)"),
     (round_table_anchor,
      "turn 1, c4: in_front_of must not use a round_table as anchor (authoring rule 4)"),
+    (lambda t, g: c_(g, 0, 1).update(predicate="not_near"),
+     "turn 0, c2: write not_near as kind forbid with the positive predicate"),
     (lambda t, g: c_(g, 0, 0).update(anchor="desk_1"), "turn 0, c1: exists takes no anchor"),
     (lambda t, g: c_(g, 1, 0).update(anchor="desk_1"),
      "turn 1, c3: against_wall needs a wall or null as anchor"),
@@ -482,14 +484,26 @@ def test_draft_oracle_names_new_objects_and_handles_odd_turns():
             if isinstance(r, TypedReply) else "patch" for r in replies]
     assert acts == [
         [("add", "lamp_2", "lamp", "near", "desk_1", None)],  # lamp_1 is taken
-        "patch",  # a forbid alone asks for nothing
+        [("move", "chair_1", None, "not_in_front_of", "desk_1", None)],  # forbid
         [("nudge", "lamp_2", None, "toward", "desk_1", 0.1)],  # no delta: the 0.10 m default
         [("add", "chair_2", "chair", None, None, None),  # chair_1 is taken
          ("move", "chair_1", None, "beside", "chair_2", None)],
         [("delete", "lamp_2", None, None, None, None)],  # "+lamp@4" absent: nothing to add
     ]
-    assert replies[1] == PosePatch(updates=[], adds=[], deletes=[], intent=[])
-    assert notes == ["turn 1: nothing to draft; left as an empty pose patch (no-op), "
+    assert notes == []
+
+
+def test_draft_oracle_notes_what_it_cannot_draft():
+    task = Task.model_validate(load(OFFICE / "office_07.task.json"))
+    gold = ev.GoldDialogue.model_validate({"dialogue_id": "office_07", "turns": [
+        {"turn_idx": 0, "targets": ["chair_1"], "constraints": [
+            {"id": "c1", "kind": "forbid", "predicate": "facing", "subject": "chair_1",
+             "anchor": "desk_1"}]},
+    ]})
+    oracle, notes = ev.draft_oracle(task, gold)
+    assert oracle.turns[0].reply == PosePatch(updates=[], adds=[], deletes=[], intent=[])
+    assert notes == ["turn 0, c1: forbid facing has no negated relation",
+                     "turn 0: nothing to draft; left as an empty pose patch (no-op), "
                      "write it by hand"]
 
 

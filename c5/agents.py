@@ -72,7 +72,9 @@ or back direction. Exactly 45° counts as left_of or right_of.
 - away_from, toward: the gap between a and b (an object or a wall) grows, or shrinks, by at \
 least 0.10 m compared with the scene before this turn.
 - Lamps and round tables have no front. Do not use left_of, right_of, in_front_of or behind with \
-them as the anchor; beside them means near them.
+them as the anchor; beside them means near them. The same holds for not_in_front_of and not_behind.
+- not_near, not_beside, not_in_front_of, not_behind: the relation without "not_" does not hold. \
+Use them for what an instruction rules out.
 - The anchor b is an object id or one of the wall names north, south, east, west.
 
 Rules for every edit

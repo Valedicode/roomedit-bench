@@ -32,6 +32,7 @@ from scipy import ndimage
 
 from c5 import geometry as geo
 from c5.scene import (
+    NEGATION,
     Box,
     Door,
     FeedbackRecord,
@@ -325,6 +326,30 @@ def _relative(
                    f"{RELATIVE_DELTA_M + change:.2f} m closer to {_name(b)}")
 
 
+def _negated(
+    c: RelationClaim, a: Box, b: Anchor, room: Room, before: Scene, after: Scene, text: str
+) -> FeedbackRecord:
+    ids = [a.id, _name(b)]
+    base = c.relation.removeprefix(NEGATION)
+    rec = evaluate_claim(c.model_copy(update={"relation": base}), room, before, after)
+    if rec.status == "unknown":
+        return _record("unknown", "intent", ids, rec.failure_mode,
+                       f"{text}: {_name(b)} has no front, so {c.relation} is undefined")
+    if rec.status == "unsatisfied":
+        return _record("satisfied", "intent", ids)
+    further = f"{NEAR_M - gap(a, b, room):.2f} m further from {_name(b)}"
+    if base == "near" or (base == "beside" and not has_front(b)):
+        fix = (f"edge distance {gap(a, b, room):.2f} m < {NEAR_M:.2f} m; "
+               f"move {a.id} at least {further}")
+    elif base == "beside":
+        fix = (f"{a.id} is at {_name(b)}'s side and near it; move it off that side "
+               f"or at least {further}")
+    else:
+        side = DIRECTIONAL[base][1]
+        fix = f"{a.id} is on {_name(b)}'s {side} side; move it off that side"
+    return _record("unsatisfied", "intent", ids, "forbidden_relation", f"{text}: {fix}")
+
+
 def evaluate_claim(c: RelationClaim, room: Room, before: Scene, after: Scene) -> FeedbackRecord:
     """Judge one declared claim on ``after`` (relative claims compare with ``before``)."""
     text = claim_text(c)
@@ -348,6 +373,8 @@ def evaluate_claim(c: RelationClaim, room: Room, before: Scene, after: Scene) ->
     if b is None:
         return _record("unsatisfied", "intent", [a.id, c.anchor], "unknown_id",
                        f"{text}: no object or wall with id {c.anchor!r}")
+    if c.relation.startswith(NEGATION):
+        return _negated(c, a, b, room, before, after, text)
     if c.relation == "near":
         return _near(a, b, room, text)
     if c.relation == "beside":

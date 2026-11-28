@@ -14,7 +14,7 @@ from hypothesis import strategies as st
 
 from c5 import checker as ck
 from c5 import evaluate as ev
-from c5.scene import Box, Door, RelationClaim, Room, Scene
+from c5.scene import NEGATABLE, Box, Door, RelationClaim, Room, Scene
 
 ROOM_W, ROOM_D = 5.0, 4.0
 GRID = 0.05
@@ -95,6 +95,21 @@ def test_relations_to_walls_agree(room, scene):
                 assert ev.relation_holds(rel, a, wall, room) == expected, (rel, a, wall)
         expected = checker_says("against_wall", a, None, room, scene, scene)
         assert ev.relation_holds("against_wall", a, None, room) == expected, a
+
+
+@SETTINGS
+@given(rooms(), scenes())
+def test_negated_relations_are_the_complement(room, scene):
+    for a in scene.objects:
+        for anchor in [b for b in scene.objects if b.id != a.id] + WALLS:
+            name = anchor if isinstance(anchor, str) else anchor.id
+            for rel in NEGATABLE:
+                got = checker_says("not_" + rel, a, name, room, scene, scene)
+                positive = checker_says(rel, a, name, room, scene, scene)
+                if positive is None:
+                    assert got is None, (rel, a, anchor)
+                    continue
+                assert got is not ev.relation_holds(rel, a, anchor, room), (rel, a, anchor)
 
 
 @SETTINGS
