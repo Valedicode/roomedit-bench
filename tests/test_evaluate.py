@@ -350,6 +350,8 @@ CHECK_CASES = [
      "turn 1, c4: in_front_of must not use a wall as anchor (authoring rule 4)"),
     (round_table_anchor,
      "turn 1, c4: in_front_of must not use a round_table as anchor (authoring rule 4)"),
+    (lambda t, g: c_(g, 0, 1).update(predicate="in_place_of"),
+     "turn 0, c2: write in_place_of as takes_place_of"),
     (lambda t, g: c_(g, 0, 1).update(predicate="not_near"),
      "turn 0, c2: write not_near as kind forbid with the positive predicate"),
     (lambda t, g: c_(g, 0, 0).update(anchor="desk_1"), "turn 0, c1: exists takes no anchor"),
@@ -819,6 +821,20 @@ def test_oracle_replay_of_the_fixture_meets_every_goal(tmp_path):
     assert all(t.all_goal for t in cell.turns)
     # a correct run also keeps what earlier turns established
     assert [t.standing for t in cell.turns] == [{}, {"c1": True}, {"c1": True}]
+
+
+def test_draft_oracle_places_into_a_removed_objects_spot():
+    task = Task.model_validate(load(OFFICE / "office_07.task.json"))
+    gold = ev.GoldDialogue.model_validate({"dialogue_id": "office_07", "turns": [
+        {"turn_idx": 0, "targets": ["chair_1", "plant_1"], "constraints": [
+            {"id": "c1", "kind": "edit", "predicate": "takes_place_of", "subject": "chair_1",
+             "anchor": "plant_1"},
+            {"id": "c2", "kind": "edit", "predicate": "absent", "subject": "plant_1"}]},
+    ]})
+    oracle, notes = ev.draft_oracle(task, gold)
+    assert notes == []
+    assert [(a.op, a.obj, a.relation, a.anchor) for a in oracle.turns[0].reply.actions] == [
+        ("delete", "plant_1", None, None), ("move", "chair_1", "in_place_of", "plant_1")]
 
 
 # ------------------------------------------------------------------ re-annotation agreement

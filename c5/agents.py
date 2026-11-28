@@ -75,6 +75,8 @@ least 0.10 m compared with the scene before this turn.
 them as the anchor; beside them means near them. The same holds for not_in_front_of and not_behind.
 - not_near, not_beside, not_in_front_of, not_behind: the relation without "not_" does not hold. \
 Use them for what an instruction rules out.
+- in_place_of: a's centre is within 0.05 m of where b's centre was before this turn. b is an \
+object, and the same edit may remove or move it.
 - The anchor b is an object id or one of the wall names north, south, east, west.
 
 Rules for every edit
@@ -121,7 +123,7 @@ Fields an action does not use must be null. undo must be the only action in its 
 
 How each operation is used
 - move: place obj so that the relation to anchor holds. For against_wall, the anchor may be a \
-wall name or null.
+wall name or null. For in_place_of, remove or move the anchor in an earlier action.
 - rotate: turn obj, either to face anchor (relation facing) or by amount degrees (relation \
 null; positive turns from south towards east). It turns in place when it fits there; otherwise \
 it moves as little as possible to where it can turn.

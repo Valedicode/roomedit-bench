@@ -562,6 +562,8 @@ def check_gold(task: Task, gold: GoldDialogue) -> list[str]:
             for role, ref in (("subject", c.subject), ("anchor", c.anchor)):
                 if ref is not None and ref not in WALLS and (msg := ref_problem(ref, t)):
                     problems.append(f"{where}: {role} {msg}")
+            if c.predicate == "in_place_of":
+                problems.append(f"{where}: write in_place_of as takes_place_of")
             if c.predicate.startswith(NEGATION):
                 problems.append(f"{where}: write {c.predicate} as kind forbid with the "
                                 "positive predicate")
@@ -689,6 +691,8 @@ def _draft_turn(
         ))
 
     swapped: set[frozenset[str]] = set()
+    two_way = {(c.subject, c.anchor) for c in edits if c.predicate == "takes_place_of"}
+    placed: list[TypedAction] = []  # one-way takes_place_of: after the anchor is gone or moved
     for c in edits:
         if c.predicate == "absent" and new_here(c.subject):
             continue  # nothing of that category may be added: no action
@@ -703,6 +707,8 @@ def _draft_turn(
             continue
         if c.predicate == "absent":
             actions.append(_action("delete", obj=a))
+        elif c.predicate == "takes_place_of" and (c.anchor, c.subject) not in two_way:
+            placed.append(_action("move", obj=a, relation="in_place_of", anchor=b))
         elif c.predicate == "takes_place_of":
             if frozenset((a, b)) not in swapped:  # one swap covers both directions
                 swapped.add(frozenset((a, b)))  # type: ignore[arg-type]
@@ -714,6 +720,7 @@ def _draft_turn(
             actions.append(_action("rotate", obj=a, relation="facing", anchor=b))
         else:
             actions.append(_action("move", obj=a, relation=c.predicate, anchor=b))
+    actions += placed
     for c in forbids:  # after the edits, so their relations are kept while moving away
         a, b = name(c.subject), name(c.anchor)
         if c.predicate not in NEGATABLE:
