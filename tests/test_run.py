@@ -514,3 +514,12 @@ def test_oracle_must_cover_every_turn(tmp_path, task):
         run.run_oracle([task], tmp_path, tmp_path / "runs")
     with pytest.raises(FileNotFoundError, match="no oracle for fx_dialogue_1"):
         run.run_oracle([task], tmp_path / "nowhere", tmp_path / "runs")
+
+
+@pytest.mark.parametrize("split", ["test", "all"])
+def test_cli_refuses_model_calls_outside_dev_before_the_freeze(monkeypatch, capsys, split):
+    monkeypatch.setattr(run, "is_frozen", lambda: False)
+    monkeypatch.setattr(run, "OpenRouterBackend", lambda **_: pytest.fail("backend built"))
+    assert run.main(["--backend", "openrouter", "--split", split]) == 1
+    assert "refusing to call a model" in capsys.readouterr().err
+
