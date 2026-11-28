@@ -79,6 +79,5 @@ Door path in detail:
 - Walkable points connect to their four neighbours (north, south, east, west).
 - A door's start point is **0.50 m** into the room from the door's centre, along the wall's
   inward normal, snapped to the nearest grid point.
-- A door is blocked when its start point is not walkable, or when the region it belongs to is
-  smaller than the largest walkable region. Equal-largest regions both count as largest.
+- A door is blocked when its start point is not walkable. In a room with one door, it is also blocked when the region it belongs to is smaller than the largest walkable region (equal-largest regions both count as largest). In a room with two or more doors, it is blocked when that region is less than half the size of the largest.
 - Consequence: a door whose centre is less than 0.40 m from a room corner is always blocked.
