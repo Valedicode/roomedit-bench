@@ -4,7 +4,8 @@
     {"turn_idx": 0, "reply": {"actions": [
       {"op": "add", "obj": "lamp_1", "category": "lamp", "relation": "near", "anchor": "desk_1", "amount": null}]}},
     {"turn_idx": 1, "reply": {"actions": [
-      {"op": "move", "obj": "chair_1", "category": null, "relation": "against_wall", "anchor": "west", "amount": null}]}},
+      {"op": "move", "obj": "chair_1", "category": null, "relation": "against_wall", "anchor": "west", "amount": null},
+      {"op": "move", "obj": "chair_1", "category": null, "relation": "not_in_front_of", "anchor": "shelf_1", "amount": null}]}},
     {"turn_idx": 2, "reply": {"actions": [
       {"op": "nudge", "obj": "chair_1", "category": null, "relation": "away_from", "anchor": "desk_1", "amount": 0.3}]}},
     {"turn_idx": 3, "reply": {"actions": [

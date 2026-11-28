@@ -1,0 +1,126 @@
+{
+  "dialogue_id": "study_room_03",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_1",
+            "x": 3.9,
+            "z": 0.9,
+            "yaw_deg": 0.0
+          },
+          {
+            "id": "lamp_1",
+            "x": 4.25,
+            "z": 0.4,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "side_table_1",
+            "x": 2.4,
+            "z": 3.1,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "side_table_1",
+            "relation": "beside",
+            "anchor": "armchair_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_1",
+            "x": 3.8,
+            "z": 3.0,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_1",
+            "relation": "beside",
+            "anchor": "chair_2"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "shelf_1",
+            "x": 4.4,
+            "z": 1.75,
+            "yaw_deg": 270.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "shelf_1",
+            "relation": "beside",
+            "anchor": "lamp_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 5,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_1",
+            "x": 4.05,
+            "z": 2.5,
+            "yaw_deg": 165.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "chair_2"
+        ],
+        "intent": []
+      }
+    }
+  ]
+}

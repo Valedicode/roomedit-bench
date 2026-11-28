@@ -40,7 +40,14 @@ Relation = Literal[
     "against_wall",
     "away_from",
     "toward",
+    "not_near",
+    "not_beside",
+    "not_in_front_of",
+    "not_behind",
+    "in_place_of",
 ]
+NEGATION = "not_"  # not_X holds exactly when X does not
+NEGATABLE = ("near", "beside", "in_front_of", "behind")
 # FeedbackRecord sources from docs/conventions.md.
 FeedbackSource = Literal["collision", "bounds", "door_path", "intent", "monotonicity"]
 AttemptKind = Literal["initial", "schema_repair", "checker_retry"]

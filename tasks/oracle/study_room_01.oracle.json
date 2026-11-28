@@ -1,0 +1,125 @@
+{
+  "dialogue_id": "study_room_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "shelf_2",
+            "x": 2.2,
+            "z": 4.0,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "side_table_1"
+        ],
+        "intent": [
+          {
+            "subject": "shelf_2",
+            "relation": "beside",
+            "anchor": "armchair_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "chair_3",
+            "category": "chair",
+            "x": 3.95,
+            "z": 3.95,
+            "yaw_deg": 0.0,
+            "width": 0.5,
+            "depth": 0.5
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_3",
+            "relation": "near",
+            "anchor": "south"
+          },
+          {
+            "subject": "chair_3",
+            "relation": "near",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_3",
+            "x": 4.25,
+            "z": 2.85,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_3",
+            "relation": "away_from",
+            "anchor": "south"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_1",
+            "x": 2.85,
+            "z": 3.05,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_1",
+            "relation": "beside",
+            "anchor": "chair_2"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "shelf_1",
+            "x": 1.55,
+            "z": 3.55,
+            "yaw_deg": 270.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "shelf_1",
+            "relation": "beside",
+            "anchor": "shelf_2"
+          }
+        ]
+      }
+    }
+  ]
+}

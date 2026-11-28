@@ -350,6 +350,10 @@ CHECK_CASES = [
      "turn 1, c4: in_front_of must not use a wall as anchor (authoring rule 4)"),
     (round_table_anchor,
      "turn 1, c4: in_front_of must not use a round_table as anchor (authoring rule 4)"),
+    (lambda t, g: c_(g, 0, 1).update(predicate="in_place_of"),
+     "turn 0, c2: write in_place_of as takes_place_of"),
+    (lambda t, g: c_(g, 0, 1).update(predicate="not_near"),
+     "turn 0, c2: write not_near as kind forbid with the positive predicate"),
     (lambda t, g: c_(g, 0, 0).update(anchor="desk_1"), "turn 0, c1: exists takes no anchor"),
     (lambda t, g: c_(g, 1, 0).update(anchor="desk_1"),
      "turn 1, c3: against_wall needs a wall or null as anchor"),
@@ -482,14 +486,26 @@ def test_draft_oracle_names_new_objects_and_handles_odd_turns():
             if isinstance(r, TypedReply) else "patch" for r in replies]
     assert acts == [
         [("add", "lamp_2", "lamp", "near", "desk_1", None)],  # lamp_1 is taken
-        "patch",  # a forbid alone asks for nothing
+        [("move", "chair_1", None, "not_in_front_of", "desk_1", None)],  # forbid
         [("nudge", "lamp_2", None, "toward", "desk_1", 0.1)],  # no delta: the 0.10 m default
         [("add", "chair_2", "chair", None, None, None),  # chair_1 is taken
          ("move", "chair_1", None, "beside", "chair_2", None)],
         [("delete", "lamp_2", None, None, None, None)],  # "+lamp@4" absent: nothing to add
     ]
-    assert replies[1] == PosePatch(updates=[], adds=[], deletes=[], intent=[])
-    assert notes == ["turn 1: nothing to draft; left as an empty pose patch (no-op), "
+    assert notes == []
+
+
+def test_draft_oracle_notes_what_it_cannot_draft():
+    task = Task.model_validate(load(OFFICE / "office_07.task.json"))
+    gold = ev.GoldDialogue.model_validate({"dialogue_id": "office_07", "turns": [
+        {"turn_idx": 0, "targets": ["chair_1"], "constraints": [
+            {"id": "c1", "kind": "forbid", "predicate": "facing", "subject": "chair_1",
+             "anchor": "desk_1"}]},
+    ]})
+    oracle, notes = ev.draft_oracle(task, gold)
+    assert oracle.turns[0].reply == PosePatch(updates=[], adds=[], deletes=[], intent=[])
+    assert notes == ["turn 0, c1: forbid facing has no negated relation",
+                     "turn 0: nothing to draft; left as an empty pose patch (no-op), "
                      "write it by hand"]
 
 
@@ -805,3 +821,73 @@ def test_oracle_replay_of_the_fixture_meets_every_goal(tmp_path):
     assert all(t.all_goal for t in cell.turns)
     # a correct run also keeps what earlier turns established
     assert [t.standing for t in cell.turns] == [{}, {"c1": True}, {"c1": True}]
+
+
+def test_draft_oracle_places_into_a_removed_objects_spot():
+    task = Task.model_validate(load(OFFICE / "office_07.task.json"))
+    gold = ev.GoldDialogue.model_validate({"dialogue_id": "office_07", "turns": [
+        {"turn_idx": 0, "targets": ["chair_1", "plant_1"], "constraints": [
+            {"id": "c1", "kind": "edit", "predicate": "takes_place_of", "subject": "chair_1",
+             "anchor": "plant_1"},
+            {"id": "c2", "kind": "edit", "predicate": "absent", "subject": "plant_1"}]},
+    ]})
+    oracle, notes = ev.draft_oracle(task, gold)
+    assert notes == []
+    assert [(a.op, a.obj, a.relation, a.anchor) for a in oracle.turns[0].reply.actions] == [
+        ("delete", "plant_1", None, None), ("move", "chair_1", "in_place_of", "plant_1")]
+
+
+# ------------------------------------------------------------------ re-annotation agreement
+
+
+def test_sample_is_seeded_and_stays_in_the_split():
+    base = load(OFFICE / "office_07.task.json")
+    tasks = []
+    for i in range(12):
+        t = json.loads(json.dumps(base))
+        t["dialogue"]["id"] = f"d_{i:02d}"
+        t["dialogue"]["split"] = "test" if i < 9 else "dev"
+        tasks.append(Task.model_validate(t))
+    draw = ev.sample_dialogues(tasks, "test", 5, 1130)
+    assert draw == ev.sample_dialogues(tasks, "test", 5, 1130) and len(draw) == 5
+    assert all(int(d[2:]) < 9 for d in draw)  # dev dialogues are never drawn
+    assert ev.sample_dialogues(tasks, "test", 50, 1) == [f"d_{i:02d}" for i in range(9)]
+
+
+def test_identical_gold_with_other_ids_agrees_fully():
+    _, g = office()
+    saved = ev.GoldDialogue.model_validate(g)
+    for t in g["turns"]:
+        for c in t.get("constraints", []):
+            c["id"] = "k" + c["id"]
+        t["ends"] = ["k" + e for e in t.get("ends", [])]
+    rows = ev.agree_dialogue(saved, ev.GoldDialogue.model_validate(g))
+    assert all(r.same for r in rows), [r.notes for r in rows]
+
+
+def test_disagreements_are_listed():
+    _, g = office()
+    saved = ev.GoldDialogue.model_validate(g)
+    c_(g, 1, 1)["predicate"] = "behind"
+    g["turns"][0]["targets"] = []
+    rows = ev.agree_dialogue(saved, ev.GoldDialogue.model_validate(g))
+    assert not rows[0].same and any(n.startswith("targets:") for n in rows[0].notes)
+    assert rows[1].matched == rows[1].saved - 1
+    assert any("only in yours: forbid behind" in n for n in rows[1].notes)
+
+
+def test_omitted_delta_equals_the_default():
+    a = con("away_from", "chair_1", "desk_1")
+    b = con("away_from", "chair_1", "desk_1", delta=0.10)
+    assert ev._key(a) == ev._key(b) != ev._key(con("away_from", "chair_1", "desk_1", delta=0.3))
+
+
+def test_agree_cli(tmp_path, capsys):
+    tdir = copy_office(tmp_path)
+    other = tmp_path / "reannotation"
+    other.mkdir()
+    shutil.copy(tdir / "gold" / "gold_office_07.json", other)
+    assert ev.main(["agree", str(other), "--tasks-dir", str(tdir)]) == 0
+    out = capsys.readouterr().out
+    assert "office_07: 5/5 turns agree" in out and "(agreement 100.0%)" in out
+

@@ -4,7 +4,8 @@
   ``strict: true``.
 * ``FakeModel``: deterministic offline backend for tests and the sample runner.
 * ``LLMClient``: backend + SQLite cache keyed by SHA-256 of (model, messages, schema,
-  temperature, seed) + a per-call token/cost ledger.
+  temperature, seed) + a per-call token/cost ledger. A temperature of None means the model's
+  default; the seed is part of the key even for models it is not sent to, so repeats stay separate.
 
 A cache hit returns the originally recorded text, tokens, cost and latency (``cached=True``) so
 tables rebuilt from cached runs are identical; the ledger records hits with zero new spend.
@@ -24,6 +25,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from pydantic import BaseModel
+
+from c5.models import BY_SLUG
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_CACHE_PATH = Path("runs") / "llm_cache.sqlite"
@@ -61,7 +64,8 @@ class LLMResult:
 
 class Backend(Protocol):
     def complete(
-        self, model: str, messages: Messages, schema: dict[str, Any], temperature: float, seed: int
+        self, model: str, messages: Messages, schema: dict[str, Any], temperature: float | None,
+        seed: int,
     ) -> Completion: ...
 
 
@@ -92,7 +96,7 @@ def strict_schema(model_cls: type[BaseModel]) -> dict[str, Any]:
 
 
 def cache_key(
-    model: str, messages: Messages, schema: dict[str, Any], temperature: float, seed: int,
+    model: str, messages: Messages, schema: dict[str, Any], temperature: float | None, seed: int,
     provider: str | None = None,
 ) -> str:
     """Hash of the request. A provider pin is part of it (only when set, so unpinned keys keep
@@ -116,9 +120,10 @@ def cache_key(
 class OpenRouterBackend:
     """OpenAI SDK -> OpenRouter, strict json_schema structured output.
 
-    ``provider_pin`` (an OpenRouter provider slug or tag such as ``deepinfra/fp8``) sends every
-    call to that one provider and forbids fallback, so a call fails rather than being served by
-    another company. ``None`` leaves routing to OpenRouter.
+    Each model of ``c5.models`` is pinned to its own provider with no fallback, so a call fails
+    rather than being served by another company, and gets a seed only if it accepts one.
+    ``provider_pin`` overrides the pin for every model (``"any"`` leaves routing to
+    OpenRouter); ``None`` uses the table, and an unlisted model is unpinned.
 
     A call that is rate limited (429), fails on the server side (5xx) or loses its connection is
     retried after each wait in ``retry_waits``; only the final answer reaches the cache and log.
@@ -141,17 +146,29 @@ class OpenRouterBackend:
             client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=key)
         self.client = client
 
+    def pin_for(self, model: str) -> str | None:
+        if self.provider_pin is not None:
+            return None if self.provider_pin == "any" else self.provider_pin
+        spec = BY_SLUG.get(model)
+        return spec.provider if spec else None
+
     def complete(
-        self, model: str, messages: Messages, schema: dict[str, Any], temperature: float, seed: int
+        self, model: str, messages: Messages, schema: dict[str, Any], temperature: float | None,
+        seed: int,
     ) -> Completion:
         routing: dict[str, Any] = {"require_parameters": True}
-        if self.provider_pin:
-            routing |= {"order": [self.provider_pin], "allow_fallbacks": False}
+        if pin := self.pin_for(model):
+            routing |= {"order": [pin], "allow_fallbacks": False}
+        settings: dict[str, Any] = {}
+        if temperature is not None:
+            settings["temperature"] = temperature
+        spec = BY_SLUG.get(model)
+        if spec is None or spec.send_seed:
+            settings["seed"] = seed
         resp = self._create(
             model=model,
             messages=messages,
-            temperature=temperature,
-            seed=seed,
+            **settings,
             response_format={
                 "type": "json_schema",
                 "json_schema": {"name": "response", "strict": True, "schema": schema},
@@ -203,7 +220,8 @@ class FakeModel:
         self.calls = 0
 
     def complete(
-        self, model: str, messages: Messages, schema: dict[str, Any], temperature: float, seed: int
+        self, model: str, messages: Messages, schema: dict[str, Any], temperature: float | None,
+        seed: int,
     ) -> Completion:
         self.calls += 1
         if callable(self.responses):
@@ -290,10 +308,11 @@ class LLMClient:
         model: str,
         messages: Messages,
         schema: dict[str, Any],
-        temperature: float = 0.0,
+        temperature: float | None = 0.0,
         seed: int = 0,
     ) -> LLMResult:
-        pin = getattr(self.backend, "provider_pin", None)
+        pin_for = getattr(self.backend, "pin_for", None)
+        pin = pin_for(model) if pin_for else None
         key = cache_key(model, messages, schema, temperature, seed, pin)
         with self._key_lock(key):  # only one thread at a time works on a given request
             with self._db_lock:

@@ -19,6 +19,7 @@ RENAME = {
     "meeting_room": "meeting_room",
     "library": "library",
     "guest_room": "guest_room",
+    "dev_study": "study_room",
 }
 
 

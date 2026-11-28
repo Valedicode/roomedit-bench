@@ -8,14 +8,18 @@ Policy (docs/conventions.md, "Solver"):
   disagree about a relation.
 * Physically valid: the moved objects do not collide (> COLLISION_M) with anything, stay inside
   the room (BOUNDS_M), and no door becomes blocked that was open before the edit.
-* Yaw changes only when the relation needs it: ``facing`` (turn to face the anchor exactly) and
-  ``against_wall`` (front along the wall's inward normal).
+* Yaw changes only when the relation needs it: ``facing`` (turn to face the anchor exactly),
+  ``against_wall`` (front along the wall's inward normal), and a ``move`` that must keep an
+  earlier ``facing`` and has no valid pose at its current yaw.
 * No qualifying candidate: the action is infeasible and the reason is returned.
 
 Per op:
 * ``move(obj, relation, anchor)``: grid search; away_from/toward are handled as a nudge.
 * ``nudge(obj, away_from|toward, anchor, amount)``: step along the anchor-to-object direction (or
-  the wall normal) until the distance changed by max(amount, RELATIVE_DELTA_M).
+  the wall normal) until the distance changed by max(amount, RELATIVE_DELTA_M). If that pose is
+  not valid, take the smallest move in any direction that changes the distance as much.
+* ``move`` and ``add`` with ``in_place_of``: the centre goes where the anchor's centre was before
+  the reply, so the anchor must be deleted or moved by an earlier action.
 * ``rotate(obj, facing, anchor)`` keeps the current yaw if facing already holds, otherwise faces
   the anchor exactly; ``rotate(obj, amount)`` adds degrees;
   ``rotate(obj, against_wall)`` is handled as a move. A rotate turns in place when the turned
@@ -25,6 +29,9 @@ Per op:
   relation needs another; candidates ordered by distance to the anchor (or the room centre).
 * ``delete(obj)`` removes it. ``swap(obj, anchor)`` exchanges centres, each keeps its yaw.
 * ``undo`` needs the scene history and is handled by the executor.
+
+A negated relation (``not_near`` ...) is searched like any other; with ``move`` it takes the
+smallest change that makes the positive relation false.
 
 ``amount`` is ignored for ``move`` (the relation decides the pose).
 
@@ -43,7 +50,15 @@ import numpy as np
 
 from c5 import checker as ck
 from c5 import geometry as geo
-from c5.scene import Box, CatalogueEntry, RelationClaim, Room, Scene, TypedAction
+from c5.scene import (
+    NEGATION,
+    Box,
+    CatalogueEntry,
+    RelationClaim,
+    Room,
+    Scene,
+    TypedAction,
+)
 
 WALL_YAW = {"north": 0.0, "south": 180.0, "west": 90.0, "east": 270.0}
 NUDGE_STEP_M = 0.01
@@ -121,9 +136,12 @@ def _target_point(anchor: ck.Anchor, room: Room) -> np.ndarray:
 
 def _candidates(
     box: Box, relation: str | None, anchor: ck.Anchor | None, room: Room,
-    ref: np.ndarray, ref_yaw: float,
+    ref: np.ndarray, ref_yaw: float, face: Sequence[np.ndarray] = (),
 ) -> Iterator[Box]:
-    """Candidate poses for ``box``, lazily, in the fixed solver order."""
+    """Candidate poses for ``box``, lazily, in the fixed solver order.
+
+    ``face``: points the box may also turn towards (for ``facing`` relations it must keep).
+    """
     rows: list[tuple[float, float, float]] = []  # (x, z, yaw)
     if relation == "against_wall":
         walls = [anchor] if isinstance(anchor, str) else list(ck.WALLS)
@@ -140,6 +158,7 @@ def _candidates(
         target = _target_point(anchor, room) if anchor is not None else None
         for x, z in pts:
             rows.append((x, z, ref_yaw))
+            rows.extend((x, z, _facing_yaw(x, z, p)) for p in face)
             if relation == "facing":
                 # Keeping the current yaw comes first where facing already holds within its
                 # tolerance; turning exactly to the anchor would break e.g. a kept against_wall.
@@ -186,13 +205,19 @@ def _always(_: Scene) -> bool:
 def _search(
     room: Room, scene: Scene, box: Box, relation: str | None, anchor_id: str | None,
     ref: np.ndarray, ref_yaw: float, keeps: Keeps = _always, keep_note: str = "",
-    what: str | None = None,
+    what: str | None = None, face: Sequence[str] = (),
 ) -> Solution:
+    """``face``: anchors of ``facing`` relations the box must keep. The box keeps its yaw where
+    possible; only if no such pose exists may it turn towards them."""
     anchor = _resolve(scene, anchor_id)
     claim = (
         RelationClaim(subject=box.id, relation=relation, anchor=anchor_id) if relation else None
     )
-    for cand in _candidates(box, relation, anchor, room, ref, ref_yaw):
+    targets = [_target_point(t, room) for i in face if (t := _resolve(scene, i)) is not None]
+    passes = [()] if not targets or relation in ("facing", "against_wall") else [(), targets]
+    candidates = (c for extra in passes
+                  for c in _candidates(box, relation, anchor, room, ref, ref_yaw, extra))
+    for cand in candidates:
         after = _with(scene, cand)
         if geo.out_of_bounds(cand, room, ck.BOUNDS_M + ck.EPS) > 0:
             continue
@@ -235,9 +260,26 @@ def _check_anchor(scene: Scene, a: TypedAction) -> str | None:
     anchor = _resolve(scene, a.anchor)
     if anchor is None:
         return f"no object or wall with id {a.anchor!r}"
-    if a.relation in ck.DIRECTIONAL and not ck.has_front(anchor):
+    if a.relation.removeprefix(NEGATION) in ck.DIRECTIONAL and not ck.has_front(anchor):
         return f"{a.anchor} has no front, so {a.relation} is undefined"
     return None
+
+
+def _place(
+    room: Room, scene: Scene, box: Box, a: TypedAction, before: Scene, keeps: Keeps,
+    keep_note: str,
+) -> Solution:
+    """Put ``box`` where the anchor's centre was before the reply (``in_place_of``)."""
+    old = next((o for o in before.objects if o.id == a.anchor), None)
+    if old is None or old.id == box.id:
+        return _infeasible("in_place_of needs another object of the scene before this turn")
+    cand = _pose(box, old.x, old.z, box.yaw_deg)
+    after = _with(scene, cand)
+    if (geo.out_of_bounds(cand, room, ck.BOUNDS_M + ck.EPS) <= 0 and keeps(after)
+            and physically_valid(room, scene, after, [cand.id])):
+        return Solution(after)
+    return _infeasible(f"{box.id} does not fit where {old.id} was without a collision, leaving "
+                       f"the room or blocking a door; remove or move {old.id} first{keep_note}")
 
 
 def _nudge(
@@ -259,16 +301,30 @@ def _nudge(
         direction = -direction
     need = max(a.amount or 0.0, ck.RELATIVE_DELTA_M)
     start = ck.gap(box, anchor, room)
+    sign = 1.0 if a.relation == "away_from" else -1.0
+
+    def enough(cand: Box) -> bool:
+        return sign * (ck.gap(cand, anchor, room) - start) >= need - ck.EPS
+
+    def fits(cand: Box) -> Scene | None:
+        if geo.out_of_bounds(cand, room, ck.BOUNDS_M + ck.EPS) > 0:
+            return None
+        after = _with(scene, cand)
+        ok = keeps(after) and physically_valid(room, scene, after, [cand.id])
+        return after if ok else None
+
+    # First the straight step, to the first point where the gap has changed enough.
     limit = math.hypot(room.width, room.depth)
     for s in np.arange(NUDGE_STEP_M, limit + ck.EPS, NUDGE_STEP_M):
         cand = _pose(box, box.x + s * direction[0], box.z + s * direction[1], box.yaw_deg)
-        change = ck.gap(cand, anchor, room) - start
-        moved_enough = change >= need - ck.EPS if a.relation == "away_from" else \
-            -change >= need - ck.EPS
-        if not moved_enough:
-            continue
-        after = _with(scene, cand)
-        if keeps(after) and physically_valid(room, scene, after, [cand.id]):
+        if enough(cand):
+            if (after := fits(cand)) is not None:
+                return Solution(after)
+            break
+    # It is blocked: the smallest move in any direction, in the usual candidate order.
+    here = np.array([box.x, box.z])
+    for cand in _candidates(box, None, None, room, here, box.yaw_deg):
+        if enough(cand) and (after := fits(cand)) is not None:
             return Solution(after)
     return _infeasible(f"{box.id} cannot move {need:.2f} m {a.relation.replace('_', ' ')} "
                        f"{a.anchor} without a collision, leaving the room or blocking a door"
@@ -303,6 +359,10 @@ def solve(
         entry = catalogue.get(action.category or "")
         if entry is None:
             return _infeasible(f"no catalogue size for category {action.category!r}")
+        if action.relation == "in_place_of":
+            new = Box(id=action.obj, category=entry.category, x=0.0, z=0.0, yaw_deg=0.0,
+                      width=entry.width, depth=entry.depth)
+            return _place(room, scene, new, action, before, keeps, keep_note)
         if (reason := _check_anchor(scene, action)) is not None:
             return _infeasible(reason)
         if action.relation in ck.RELATIVE:
@@ -339,6 +399,11 @@ def solve(
         return _infeasible(f"swapping {box.id} and {other.id} collides, leaves the room or "
                            f"blocks a door")
 
+    if action.relation == "in_place_of":
+        if op != "move":
+            return _infeasible("in_place_of is used with move or add")
+        return _place(room, scene, box, action, before, keeps, keep_note)
+
     if (reason := _check_anchor(scene, action)) is not None:
         return _infeasible(reason)
 
@@ -364,5 +429,7 @@ def solve(
     # move
     if action.relation is None:
         return _infeasible("move needs a relation")
+    face = [c.anchor for c in keep
+            if c.subject == box.id and c.relation == "facing" and c.anchor is not None]
     return _search(room, scene, box, action.relation, action.anchor,
-                   np.array([box.x, box.z]), box.yaw_deg, keeps, keep_note)
+                   np.array([box.x, box.z]), box.yaw_deg, keeps, keep_note, face=face)

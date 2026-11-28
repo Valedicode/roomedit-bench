@@ -14,6 +14,7 @@ from c5.llm import (
     cache_key,
     strict_schema,
 )
+from c5.models import MODELS
 from c5.scene import PosePatch, TypedAction
 
 MSGS = [{"role": "user", "content": "move the bed"}]
@@ -152,6 +153,34 @@ def test_provider_pin_is_sent_with_no_fallback_and_the_server_is_recorded(schema
     assert seen["extra_body"]["provider"] == {
         "require_parameters": True, "order": ["deepinfra/fp8"], "allow_fallbacks": False}
     assert comp.provider == "DeepInfra"
+
+
+@pytest.mark.parametrize(("alias", "provider", "seeded"), [
+    ("sonnet", "anthropic", False), ("terra", "openai", True), ("neon", "google-ai-studio", True),
+    ("flash", "deepinfra/fp8", True)])
+def test_listed_models_are_pinned_and_run_at_their_defaults(schema, alias, provider, seeded):
+    seen = {}
+    backend = OpenRouterBackend(client=fake_openrouter(seen))
+    backend.complete(MODELS[alias].slug, MSGS, schema, None, 4)
+    assert seen["extra_body"]["provider"] == {
+        "require_parameters": True, "order": [provider], "allow_fallbacks": False}
+    assert "temperature" not in seen and "reasoning" not in seen
+    assert ("seed" in seen) is seeded
+
+
+def test_provider_override_any_leaves_routing_open(schema):
+    seen = {}
+    backend = OpenRouterBackend(client=fake_openrouter(seen), provider_pin="any")
+    backend.complete(MODELS["sonnet"].slug, MSGS, schema, None, 1)
+    assert seen["extra_body"]["provider"] == {"require_parameters": True}
+
+
+def test_seeds_stay_separate_calls_for_a_model_without_seed(tmp_path, schema):
+    client = LLMClient(OpenRouterBackend(client=fake_openrouter({})), tmp_path / "c.sqlite")
+    slug = MODELS["haiku"].slug
+    a = client.call(slug, MSGS, schema, None, 1)
+    b = client.call(slug, MSGS, schema, None, 2)
+    assert a.key != b.key and not b.cached
 
 
 class StatusError(Exception):

@@ -1,0 +1,40 @@
+{
+  "config": {
+    "backend": "OpenRouterBackend",
+    "conditions": [
+      "A",
+      "A+C",
+      "B0",
+      "B"
+    ],
+    "dialogues": [
+      "bedroom_01",
+      "bedroom_02",
+      "dining_01",
+      "living_01",
+      "living_02",
+      "office_01",
+      "office_02"
+    ],
+    "models": [
+      "deepseek/deepseek-v4-flash-0731"
+    ],
+    "provider": "deepinfra/fp8",
+    "seeds": [
+      1,
+      2
+    ],
+    "split": "dev",
+    "temperature": 0.7
+  },
+  "created": "2026-11-25T07:33:51.290671+00:00",
+  "git": {
+    "dirty": true,
+    "sha": "5d094baba9b9dc405639953b8e4f8d08d03b0d75"
+  },
+  "python": "3.12.16",
+  "resumed": [
+    "2026-11-25T07:52:43.312459+00:00"
+  ],
+  "run_id": "pilot-2"
+}
