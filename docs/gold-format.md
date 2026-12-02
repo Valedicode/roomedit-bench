@@ -225,6 +225,8 @@ gold) writes a draft oracle from each gold file, one obvious action per constrai
 | `exists(+cat@t)` with a relation | `add` with that relation |
 | `absent(x)` | `delete` |
 | `takes_place_of` both ways | `swap` |
+| `takes_place_of` one way | `move` with `in_place_of`, after the other edits |
+| a `forbid` constraint | `move` with the negated relation (`not_near`, `not_beside`, `not_in_front_of`, `not_behind`), after the edits |
 | `away_from` / `toward` with `delta` | `nudge` with that amount |
 | `undoes: k` | `undo` |
 
