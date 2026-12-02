@@ -1,0 +1,25 @@
+{
+  "dialogue_id": "living_large_05",
+  "turns": [
+    {"turn_idx": 0, "targets": ["+side_table@0"],
+     "constraints": [
+       {"id": "c1", "kind": "edit", "predicate": "exists", "subject": "+side_table@0"},
+       {"id": "c2", "kind": "edit", "predicate": "near", "subject": "+side_table@0", "anchor": "north"},
+       {"id": "c3", "kind": "edit", "predicate": "near", "subject": "+side_table@0", "anchor": "west"}
+     ]},
+    {"turn_idx": 1, "targets": ["+side_table@0"], "ends": ["c2", "c3"],
+     "constraints": [
+       {"id": "c4", "kind": "edit", "predicate": "beside", "subject": "+side_table@0", "anchor": "shelf_1"}
+     ]},
+    {"turn_idx": 2, "targets": ["lamp_1"],
+     "constraints": [
+       {"id": "c5", "kind": "edit", "predicate": "in_front_of", "subject": "lamp_1", "anchor": "shelf_1"},
+       {"id": "c6", "kind": "edit", "predicate": "near", "subject": "lamp_1", "anchor": "shelf_1"}
+     ]},
+    {"turn_idx": 3, "targets": ["lamp_1", "plant_2"],
+     "constraints": [
+       {"id": "c7", "kind": "edit", "predicate": "absent", "subject": "lamp_1"},
+       {"id": "c8", "kind": "edit", "predicate": "takes_place_of", "subject": "plant_2", "anchor": "lamp_1"}
+     ]}
+  ]
+}

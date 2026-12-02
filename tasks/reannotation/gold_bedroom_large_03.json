@@ -1,0 +1,34 @@
+{
+  "dialogue_id": "bedroom_large_03",
+  "turns": [
+    {"turn_idx": 0, "targets": ["+chair@0"],
+     "constraints": [
+       {"id": "c1", "kind": "edit", "predicate": "exists", "subject": "+chair@0"},
+       {"id": "c2", "kind": "edit", "predicate": "in_front_of", "subject": "+chair@0", "anchor": "desk_1"},
+       {"id": "c3", "kind": "edit", "predicate": "near", "subject": "+chair@0", "anchor": "desk_1"}
+     ]},
+    {"turn_idx": 1, "targets": ["lamp_1"],
+     "constraints": [
+       {"id": "c4", "kind": "edit", "predicate": "near", "subject": "lamp_1", "anchor": "north"},
+       {"id": "c5", "kind": "edit", "predicate": "near", "subject": "lamp_1", "anchor": "east"}
+     ]},
+    {"turn_idx": 2, "targets": ["lamp_1"], "ends": ["c4"],
+     "constraints": [
+       {"id": "c6", "kind": "edit", "predicate": "away_from", "subject": "lamp_1", "anchor": "north", "delta": 0.5}
+     ]},
+    {"turn_idx": 3, "targets": ["lamp_1"],
+     "constraints": [
+       {"id": "c7", "kind": "edit", "predicate": "absent", "subject": "lamp_1"}
+     ]},
+    {"turn_idx": 4, "targets": ["+plant@4"],
+     "constraints": [
+       {"id": "c8", "kind": "edit", "predicate": "exists", "subject": "+plant@4"},
+       {"id": "c9", "kind": "edit", "predicate": "near", "subject": "+plant@4", "anchor": "south"},
+       {"id": "c10", "kind": "edit", "predicate": "near", "subject": "+plant@4", "anchor": "east"}
+     ]},
+    {"turn_idx": 5, "targets": ["+plant@4"], "ends": ["c9"],
+     "constraints": [
+       {"id": "c11", "kind": "edit", "predicate": "away_from", "subject": "+plant@4", "anchor": "south"}
+     ]}
+  ]
+}
