@@ -1,5 +1,82 @@
 # Pre-registration
 
+## Hypotheses
+
+Taken from `docs/PLAN.md` §5.5. A is Direct pose patch, B0 is Typed action + solver, and
+"feedback" is the checker with at most two retries (A+C, B).
+
+- **H1:** B0 > A.
+- **H2:** feedback helps both formats (A+C > A and B > B0).
+- **H3:** the feedback gain is larger for Direct than for Typed.
+- **H4:** the Typed advantage is largest on correction, undo and reference turns, with a lower
+  unintended-change rate.
+
+## Conditions
+
+| Condition | Reply format | Checker feedback |
+|---|---|---|
+| A | Direct pose patch | off |
+| A+C | Direct pose patch | on, at most 2 retries |
+| B0 | Typed action + solver | off |
+| B | Typed action + solver | on, at most 2 retries |
+
+All four share the scene serialisation, history, preamble and retry budget; one schema-repair
+retry is allowed in every condition. Feedback uses physical validity and the model's own
+declared intent, never gold.
+
+## Metrics
+
+- **Primary:** dialogue success, the chain-AND over all turns of a dialogue (every goal met,
+  scene physically valid, every standing constraint kept at each turn) plus a valid final scene.
+- **Secondary, per turn:** turn All-Goal, goal fraction (GF), preservation rate (PR),
+  unintended-change rate (UCR) and mean displacement of untargeted objects, retention of earlier
+  constraints at the final turn, invalid placements (collision, out of bounds, blocked door),
+  reference accuracy, turns to success, parse-failure rate, calls, tokens, latency and cost.
+- Per-turn success is also reported by turn index and by turn type, next to chain success.
+- Thresholds are in `docs/relations.md`; the metric definitions are implemented in
+  `c5/evaluate.py` and described in `docs/gold-format.md` §6.
+
+## Models and runs
+
+Every model runs at its provider defaults: no temperature or reasoning setting is sent, and
+each is pinned to its own provider with no fallback (`c5/models.py`).
+
+| Short name | Tier | Slug | Provider pin |
+|---|---|---|---|
+| `haiku` | budget | `anthropic/claude-haiku-5.5` | anthropic |
+| `luna` | budget | `openai/gpt-6-luna` | openai |
+| `flash-lite` | budget | `google/gemini-3.5-flash-lite` | google-ai-studio |
+| `sonnet` | everyday | `anthropic/claude-sonnet-5.5` | anthropic |
+| `terra` | everyday | `openai/gpt-6.1-terra` | openai |
+| `hydrogen` | everyday | `google/gemini-4-hydrogen` | google-ai-studio |
+| `opus` | balanced | `anthropic/claude-opus-5.5` | anthropic |
+| `sol` | balanced | `openai/gpt-6.2-sol` | openai |
+| `neon` | balanced | `google/gemini-4-neon` | google-ai-studio |
+| `fable` | frontier | `anthropic/claude-fable-5.2` | anthropic |
+| `astra` | frontier | `openai/gpt-6.2-astra` | openai |
+| `carbon` | frontier | `google/gemini-4-carbon` | google-ai-studio |
+| `flash` (reference, pilot) | reference | `deepseek/deepseek-v4-flash-0731` | deepinfra/fp8 |
+
+- The budget and everyday tiers are run first; balanced and frontier are run last, if credits
+  allow. [Kevin to confirm which tiers are in the primary analysis.]
+- **Seeds:** a seed is a repeated call, not a setting. A seed is sent only to models that accept
+  one (not the Claude models); it is part of the cache key for every model. The test split is
+  run only after the `v-freeze` tag. [Kevin to confirm the number of seeds per tier; the Plan
+  proposes three, with two on the strongest models if cost requires.]
+
+## Statistics
+
+Taken from `docs/PLAN.md` §5.5 and the stats plan. The analysis code (`c5/stats.py`) is written from this section before any test run.
+
+- **Primary analysis:** room-clustered paired bootstrap on dialogue success averaged over seeds,
+  for the contrasts of H1 to H3 within each model, with confidence intervals. The 2×2
+  interaction (format × feedback) is estimated the same way.
+- **Secondary:** the same on turn-level success, by turn type (H4); McNemar's test on paired
+  dialogue outcomes.
+- The test split has 12 rooms, so confidence intervals are wide; with this size only large
+  effects (roughly 15 to 20 percentage points) are expected to be clear. Results are reported
+  with intervals, not only significance.
+
 ## Task set
 
 The test split has 78 dialogues (403 turns) in 12 rooms. The dev split has 13 dialogues

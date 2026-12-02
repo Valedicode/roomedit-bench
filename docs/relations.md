@@ -7,7 +7,8 @@ This file is the only source of thresholds. Frame and axes: see `conventions.md`
 ## Vocabulary (closed set)
 
 `near`, `beside`, `left_of`, `right_of`, `in_front_of`, `behind`, `facing`, `against_wall`,
-`away_from`, `toward`. Typed actions and declared intent use exactly these names.
+`away_from`, `toward`, and the five below: `not_near`, `not_beside`, `not_in_front_of`,
+`not_behind` and `in_place_of`. Typed actions and declared intent use exactly these names.
 `between` and `centered_on` are out of scope for v1.
 
 ## Position relations
@@ -44,6 +45,23 @@ Compared with the scene before the current turn. `δ` defaults to **0.10 m**.
 
 Gold for corrections uses these minimum changes plus the earlier constraints still holding, not an
 exact target pose.
+
+## Negated relations and replacement
+
+| Relation | Holds when |
+|---|---|
+| `not_near(a, b)` | `near(a, b)` does not hold |
+| `not_beside(a, b)` | `beside(a, b)` does not hold |
+| `not_in_front_of(a, b)` | `in_front_of(a, b)` does not hold |
+| `not_behind(a, b)` | `behind(a, b)` does not hold |
+| `in_place_of(a, b)` | a's centre is within **0.05 m** of b's centre in the scene before the current turn |
+
+The negations are for what an instruction rules out ("but not near the lamp"). They exist only
+for these four relations. As for the positive relation, the directional ones are not used with an
+anchor that has no front. In gold, a ruled-out relation is still written as `kind: forbid`, and a
+one-way replacement as `takes_place_of`; the negations and `in_place_of` are the names a model
+uses to carry them out. `in_place_of` has the same 0.05 m rule as `takes_place_of`; its anchor
+is removed or moved by the same reply.
 
 ## Change and preservation
 
