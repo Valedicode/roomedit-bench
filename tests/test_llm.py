@@ -209,6 +209,15 @@ def test_rate_limits_and_server_errors_are_retried_after_a_wait(schema):
     assert waits == [1.0, 2.0]
 
 
+def test_a_reply_body_that_is_not_json_is_retried(schema):
+    waits = []
+    bad = json.JSONDecodeError("Expecting value", "", 0)
+    backend = OpenRouterBackend(client=flaky_openrouter([bad]), retry_waits=(1.0, 2.0),
+                                sleep=waits.append)
+    assert backend.complete("m", MSGS, schema, 0.0, 1).text == "{}"
+    assert waits == [1.0]
+
+
 def test_bad_requests_fail_at_once_and_retries_run_out(schema):
     waits = []
     backend = OpenRouterBackend(client=flaky_openrouter([StatusError(400)]),

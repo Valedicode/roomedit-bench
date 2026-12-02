@@ -199,7 +199,10 @@ class OpenRouterBackend:
 
 
 def _retryable(e: Exception) -> bool:
-    """Rate limit, server error or a dropped connection; never a bad request."""
+    """Rate limit, server error, a dropped connection or a reply body that is not JSON (the
+    gateway sometimes sends blank keep-alive lines and then no answer); never a bad request."""
+    if isinstance(e, json.JSONDecodeError):
+        return True
     status = getattr(e, "status_code", None)
     if isinstance(status, int):
         return status == 429 or status >= 500
