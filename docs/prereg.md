@@ -2,8 +2,8 @@
 
 ## Task set
 
-The test split has 78 dialogues (403 turns) in 12 rooms. The dev split has 10 dialogues
-(43 turns) in 6 rooms and is used only for piloting. Task files, gold constraints and
+The test split has 78 dialogues (403 turns) in 12 rooms. The dev split has 13 dialogues
+(59 turns) in 7 rooms and is used only for piloting. Task files, gold constraints and
 oracle replies are in `tasks/`. The gold format and the authoring rules are in
 `docs/gold-format.md`.
 
@@ -58,7 +58,7 @@ oracle replies are in `tasks/`. The gold format and the authoring rules are in
 
 ### Checks before the freeze
 
-- `check-gold` reports no problems on all 88 task files.
+- `check-gold` reports no problems on all 91 task files (78 test, 13 dev).
 - Each test dialogue's oracle replies were replayed through the executor and checker and
   scored with `c5/evaluate.py`. In all 403 test turns every goal is met, the scene is
   physically valid and every standing constraint is kept.
@@ -67,3 +67,33 @@ oracle replies are in `tasks/`. The gold format and the authoring rules are in
   After seeing the results, the preamble gained the line that "next to" means beside, and
   the difficulty level of these three was kept for the test set. They are therefore in dev.
   No test dialogue has been run on a model.
+- **Dev dialogues added:** `study_room_01` to `study_room_03` (16 turns, one dev-only room)
+  were generated with `--split=dev --need-forbid`, so the pilot also covers "but not"
+  instructions.
+- **Typed realisability:** `tools/typed_oracle.py` searches for typed replies that carry out
+  every turn. With all changes below, it finds replies for all 91 dialogues (403 test and
+  59 dev turns). Four test turns are reachable only if an earlier turn is answered differently
+  from the first obvious reply: `kids_room_06` turn 4, `shared_office_02` turn 3,
+  `studio_large_01` turn 4 and `studio_large_03` turn 1 (turns counted from 0).
+- **Re-annotation:** 10 dialogues (seed 1130: `bedroom_large_03`, `kitchen_02`, `library_01`,
+  `library_07`, `living_large_02`, `living_large_05`, `meeting_room_02`, `shared_office_01`,
+  `studio_large_01`, `studio_large_04`) were annotated again from the task files alone.
+  47 of 49 turns agree fully; all 83 constraints match. The two differences are in which
+  earlier constraints a turn ends: `library_01` turn 3 and `meeting_room_02` turn 1.
+
+### Changes made after the pilot
+
+All of these were made before any test dialogue was run on a model.
+
+- Negated relations (`not_near`, `not_beside`, `not_in_front_of`, `not_behind`) for both
+  formats, so a "but not" instruction can be carried out in the typed format as well. Before
+  this, 0 of 33 such turns could be carried out by the typed oracle.
+- `in_place_of`, for a one-way replacement.
+- Typed solver: a blocked nudge takes the smallest equal move; a move may turn to keep an
+  earlier `facing`.
+- Door rule: in a room with two or more doors, a door counts as open when its region is at
+  least half the size of the largest (one door: the largest region, as before). The preamble
+  states this.
+- Model settings: no temperature or reasoning setting is sent; every model runs at its
+  provider defaults.
+- The test split cannot be run on a model before the `v-freeze` tag exists.

@@ -41,6 +41,10 @@
   and the result is physically valid is chosen. Yaw changes only when the relation needs it
   (`facing`, `against_wall`). If no candidate qualifies, the action is infeasible: the turn is a
   logged no-op and the reason is fed back (only conditions with feedback see it).
+- A `nudge` takes the straight step when it is free. When something blocks it, it takes the
+  smallest move in any direction that changes the gap as much.
+- A `move` may also turn when it must keep an earlier `facing` and no pose at the current yaw
+  exists.
 - `rotate` turns in place when the turned object fits there. Otherwise it takes the smallest
   move, in the same candidate order, that lets it turn: a turn swings the corners out, so an
   object the solver placed touching a neighbour could otherwise never be turned.
@@ -64,8 +68,17 @@
   after a checker retry, and discarding would leave A+C and B worse off than A and B0 for the
   same first reply. With no valid attempt the turn is a no-op. The log records the committed
   attempt.
-- Runs use a non-zero temperature, and the pilot checks that different seeds give different
-  outputs.
+- Model settings: no temperature or reasoning setting is sent; every model runs at its own
+  default (`--temperature` sends one only when given). Each model has a provider pin in
+  `c5/models.py`. A seed is sent only to models that accept one; it is part of the cache key
+  either way, so seeds are repeated calls, not a setting. The pilot checks that different seeds
+  give different outputs.
+- Negated relations: `not_near`, `not_beside`, `not_in_front_of` and `not_behind` hold exactly
+  when the relation without `not_` does not. They are for what an instruction rules out. Gold
+  still writes this as `kind: forbid`; `check-gold` rejects `not_*` predicates in gold.
+- `in_place_of(a, b)`: a's centre lies within 0.05 m of where b's centre was before the turn.
+  The anchor must be deleted or moved by an earlier action of the same reply. Gold writes a
+  one-way replacement as `takes_place_of`.
 - `FeedbackRecord.source` is one of `collision`, `bounds`, `door_path`, `intent`, `monotonicity`.
   `repair_hint` always has the form "measured vs threshold, plus direction", identical for both
   format arms.
