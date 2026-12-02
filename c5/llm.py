@@ -191,17 +191,25 @@ class OpenRouterBackend:
     def _create(self, **kw: Any) -> Any:
         for wait in (*self.retry_waits, None):
             try:
-                return self.client.chat.completions.create(**kw)
+                resp = self.client.chat.completions.create(**kw)
+                if not getattr(resp, "choices", None):
+                    raise EmptyReply("the reply has no choices")
+                return resp
             except Exception as e:
                 if wait is None or not _retryable(e):
                     raise
                 self.sleep(wait)
 
 
+class EmptyReply(Exception):
+    """A reply that carries no answer (for example an error sent with status 200)."""
+
+
 def _retryable(e: Exception) -> bool:
     """Rate limit, server error, a dropped connection or a reply body that is not JSON (the
-    gateway sometimes sends blank keep-alive lines and then no answer); never a bad request."""
-    if isinstance(e, json.JSONDecodeError):
+    gateway sometimes sends blank keep-alive lines and then no answer) or a reply without
+    choices; never a bad request."""
+    if isinstance(e, (json.JSONDecodeError, EmptyReply)):
         return True
     status = getattr(e, "status_code", None)
     if isinstance(status, int):

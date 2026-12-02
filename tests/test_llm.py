@@ -218,6 +218,20 @@ def test_a_reply_body_that_is_not_json_is_retried(schema):
     assert waits == [1.0]
 
 
+def test_a_reply_without_choices_is_retried(schema):
+    waits = []
+
+    def create(**kw):
+        if not waits:
+            return SimpleNamespace(choices=None)
+        return fake_openrouter({}).chat.completions.create(**kw)
+
+    client_ = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    backend = OpenRouterBackend(client=client_, retry_waits=(1.0, 2.0), sleep=waits.append)
+    assert backend.complete("m", MSGS, schema, 0.0, 1).text == "{}"
+    assert waits == [1.0]
+
+
 def test_bad_requests_fail_at_once_and_retries_run_out(schema):
     waits = []
     backend = OpenRouterBackend(client=flaky_openrouter([StatusError(400)]),
