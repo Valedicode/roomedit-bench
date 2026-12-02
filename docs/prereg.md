@@ -38,8 +38,19 @@ declared intent, never gold.
 
 ## Models and runs
 
-Every model runs at its provider defaults: no temperature or reasoning setting is sent, and
-each is pinned to its own provider with no fallback (`c5/models.py`).
+- **Primary model:** DeepSeek V4 Flash, `deepseek/deepseek-v4-flash-0731`, pinned to the
+  provider `deepinfra/fp8` with no fallback. Price at the freeze: $0.06 per million input
+  tokens and $0.18 per million output tokens. It runs at its provider defaults: no temperature
+  or reasoning setting is sent (`c5/models.py`).
+- **Seeds:** 3. A seed is a repeated call, not a setting: it is sent to the model and is part
+  of the cache key. In the final dev pilot, 24 of 52 first replies differed between two seeds
+  given the same prompt.
+- **Test run:** 78 dialogues × 4 conditions × 3 seeds (4,836 turns), started only after the
+  `v-freeze` tag.
+- **One primary model instead of the plan's two** (`docs/PLAN.md`): the closed-weight models
+  below are currently not available to this study. They are run only if that changes. They then
+  use the same frozen tasks, prompts, settings and analysis, and are reported as secondary
+  results, never pooled with the primary model.
 
 | Short name | Tier | Slug | Provider pin |
 |---|---|---|---|
@@ -55,24 +66,36 @@ each is pinned to its own provider with no fallback (`c5/models.py`).
 | `fable` | frontier | `anthropic/claude-fable-5.2` | anthropic |
 | `astra` | frontier | `openai/gpt-6.2-astra` | openai |
 | `carbon` | frontier | `google/gemini-4-carbon` | google-ai-studio |
-| `flash` (reference, pilot) | reference | `deepseek/deepseek-v4-flash-0731` | deepinfra/fp8 |
 
-- The budget and everyday tiers are run first; balanced and frontier are run last, if credits
-  allow. [Kevin to confirm which tiers are in the primary analysis.]
-- **Seeds:** a seed is a repeated call, not a setting. A seed is sent only to models that accept
-  one (not the Claude models); it is part of the cache key for every model. The test split is
-  run only after the `v-freeze` tag. [Kevin to confirm the number of seeds per tier; the Plan
-  proposes three, with two on the strongest models if cost requires.]
+- **Other open-weight models:** any further model is chosen and piloted on the dev split only,
+  without looking at test results, and is reported as secondary.
 
 ## Statistics
 
-Taken from `docs/PLAN.md` §5.5 and the stats plan. The analysis code (`c5/stats.py`) is written from this section before any test run.
+Following `docs/PLAN.md` §5.5. The analysis code (`c5/stats.py`) is written from this section
+and tested on the dev pilot before any test run.
 
-- **Primary analysis:** room-clustered paired bootstrap on dialogue success averaged over seeds,
-  for the contrasts of H1 to H3 within each model, with confidence intervals. The 2×2
-  interaction (format × feedback) is estimated the same way.
-- **Secondary:** the same on turn-level success, by turn type (H4); McNemar's test on paired
-  dialogue outcomes.
+- **Unit:** a dialogue's success averaged over its 3 seeds. Conditions are paired: the same
+  dialogues and seeds in all four.
+- **Confirmatory contrasts** (differences in mean dialogue success):
+  - H1: B0 − A.
+  - H2: A+C − A, and B − B0.
+  - H3: (A+C − A) − (B − B0), the format × feedback interaction.
+- **Intervals:** room-clustered paired bootstrap. The 12 test rooms are resampled with
+  replacement, keeping every dialogue of a drawn room; 10,000 resamples; 95% percentile
+  intervals; random seed 1130.
+- **Decision rule:** a hypothesis is supported when the 95% interval of its contrast lies above
+  0; H2 needs both of its contrasts. Every interval is reported, supported or not.
+- **Multiplicity:** no correction. H1 to H3 are confirmatory; everything else is exploratory.
+- **H4 (exploratory):** a turn succeeds when every goal is met, the scene is physically valid
+  and every standing constraint is kept. With the same bootstrap: (B0 − A) in turn success on
+  correction, undo and reference turns minus (B0 − A) on all other turns; and UCR(A) − UCR(B0).
+- **McNemar (exploratory):** per seed, on paired dialogue success for the H1 and H2 contrasts.
+- **Sensitivity:** the confirmatory analysis is repeated without the four dialogues whose
+  typed replies need hindsight (see "Typed realisability" below): `kids_room_06`,
+  `shared_office_02`, `studio_large_01` and `studio_large_03`.
+- **Missing data:** an interrupted run is resumed until every cell is complete; no dialogue or
+  turn is dropped. A turn with no valid reply counts as a no-op, as in `docs/conventions.md`.
 - The test split has 12 rooms, so confidence intervals are wide; with this size only large
   effects (roughly 15 to 20 percentage points) are expected to be clear. Results are reported
   with intervals, not only significance.
@@ -157,8 +180,18 @@ oracle replies are in `tasks/`. The gold format and the authoring rules are in
   `studio_large_01`, `studio_large_04`) were annotated again from the task files alone.
   47 of 49 turns agree fully; all 83 constraints match. The two differences are in which
   earlier constraints a turn ends: `library_01` turn 3 and `meeting_room_02` turn 1.
+  The saved gold is kept: in both turns it ends one constraint more than the re-annotation,
+  the more lenient reading, for every condition alike. The re-annotated files are in
+  `tasks/reannotation/` (`python -m c5.evaluate agree tasks/reannotation`).
+- **Final dev pilot** (`runs/pilot-3`), run after the changes listed below: DeepSeek V4 Flash,
+  all four conditions, 2 seeds, 472 turns. Turn success: A 0.89, A+C 0.96, B0 0.96, B 0.96.
+  Dialogues passing, of 26: A 18, A+C 23, B0 22, B 23. No reply failed the schema; there were
+  13 checker retries. Twice a run stopped on a malformed reply from the gateway; such replies
+  are now retried like rate limits. Nothing else in the method was changed after this pilot.
+- **Frozen task set:** the git tree hash of `tasks/` at the freeze is
+  `44a3f80fa175d3f9273da0a62bf1af45d8678b54` (check with `git rev-parse v-freeze:tasks`).
 
-### Changes made after the pilot
+### Changes made after the first pilots
 
 All of these were made before any test dialogue was run on a model.
 
