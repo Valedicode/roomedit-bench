@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import type { Task } from "@/types/generated";
+import type { CatalogueEntry, Door, Room, Task } from "@/types/generated";
 import { CONDITIONS, CONDITION_NAME, type Condition } from "./api";
 import { AMBER, GREEN, Icon, Ids, RED, Spinner } from "./bits";
 import { ATTEMPT_LABEL, committedAttempt, deletedAt, objectsAt, replyLines, scoredPass, totals, unsatisfied, verdict, VERDICT_LABEL, type Track, type Verdict } from "./track";
@@ -22,6 +22,18 @@ export interface UI {
   /** live: run each instruction on all four conditions */
   liveAll: boolean;
 }
+/** How live sessions start: a task's room or a sandbox room of the user's own. */
+export interface Setup {
+  sandbox: boolean;
+  room: Room;
+  fullCat: boolean;
+  catalogue: CatalogueEntry[];
+  /** a live turn has run or is running: changing the setup would discard it */
+  locked: boolean;
+  setSandbox: (v: boolean) => void;
+  setRoom: (r: Room) => void;
+  setFullCat: (v: boolean) => void;
+}
 /** Everything the panels read. */
 export interface Ctx {
   ui: UI;
@@ -34,6 +46,7 @@ export interface Ctx {
   pending: Partial<Record<Condition, string>>;
   mode: UI["mode"];
   backend: string | null;
+  setup: Setup;
 }
 
 const mono: CSSProperties = { fontFamily: "var(--mono)" };
@@ -68,7 +81,9 @@ export function DialoguePanel({ ctx, onSend }: { ctx: Ctx; onSend: () => void })
         <b>Dialogue</b>
         <span className="mono muted" style={{ fontSize: 11 }}>{c} · {CONDITION_NAME[c]}</span>
       </div>
-      {track.texts.length === 0 ? (
+      {track.texts.length === 0 && mode === "live" ? (
+        <LiveSetup ctx={ctx} />
+      ) : track.texts.length === 0 ? (
         <div className="empty">
           <div style={{ width: 40, height: 40, border: "1px dashed #B9B9B2", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center" }}><Icon name="forum" size={20} /></div>
           {mode === "live" ? (
@@ -145,7 +160,7 @@ export function DialoguePanel({ ctx, onSend }: { ctx: Ctx; onSend: () => void })
           disabled={mode !== "live"}
           maxLength={500}
           aria-label="Instruction"
-          placeholder={mode === "live" ? 'e.g. "Move the lamp next to the sofa"' : "Replay mode. Switch to Live to type an instruction"}
+          placeholder={mode !== "live" ? "Replay mode. Switch to Live to type an instruction" : ctx.setup.sandbox && track.logs.length === 0 ? 'e.g. "Add a sofa against the north wall"' : 'e.g. "Move the lamp next to the sofa"'}
         />
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           {mode === "live" ? (
@@ -162,6 +177,80 @@ export function DialoguePanel({ ctx, onSend }: { ctx: Ctx; onSend: () => void })
         </div>
       </form>
     </section>
+  );
+}
+
+/* ------------------------------------------------------------- live setup */
+
+const WALLS: Door["wall"][] = ["north", "east", "south", "west"];
+const SIZE_LIMITS = [1.5, 12] as const;
+
+/** A number field that commits on blur or Enter, so typing is not interrupted by clamping. */
+function NumField({ label, value, onCommit, min, max, disabled }: { label: string; value: number; onCommit: (v: number) => void; min: number; max: number; disabled?: boolean }) {
+  return (
+    <label className="num">
+      {label}
+      <input key={value} type="number" step={0.1} min={min} max={max} defaultValue={value} disabled={disabled}
+        onBlur={(e) => { const v = Math.round(Math.min(max, Math.max(min, Number(e.target.value) || min)) * 100) / 100; if (v !== value) onCommit(v); else e.target.value = String(value); }}
+        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+    </label>
+  );
+}
+
+function LiveSetup({ ctx }: { ctx: Ctx }) {
+  const { setup: su, ui } = ctx, r = su.room, lock = su.locked;
+  const wallLen = (w: Door["wall"]) => (w === "north" || w === "south" ? r.width : r.depth);
+  const fits = (d: Door) => d.offset - d.width / 2 >= 0 && d.offset + d.width / 2 <= wallLen(d.wall);
+  const setDoor = (i: number, d: Partial<Door>) => su.setRoom({ ...r, doors: r.doors.map((x, k) => (k === i ? { ...x, ...d } : x)) });
+  const addDoor = () => {
+    const n = Math.max(0, ...r.doors.map((d) => Number(d.id.replace(/\D/g, "")) || 0)) + 1, wall = WALLS[r.doors.length % 4];
+    su.setRoom({ ...r, doors: [...r.doors, { id: `door_${n}`, wall, offset: Math.round((wallLen(wall) / 2) * 100) / 100, width: 0.9 }] });
+  };
+  const intro = <div style={{ fontSize: 12.5, color: "var(--ink-2)", textWrap: "pretty" }}>Type an instruction below. It runs through condition {ui.cond} exactly as in the experiment: same prompt, executor, checker and retries.</div>;
+  if (!su.sandbox) {
+    return (
+      <div className="setup">
+        <b>Talk to the agent</b>
+        {intro}
+        <label className="check">
+          <input type="checkbox" checked={su.fullCat} disabled={lock} onChange={(e) => su.setFullCat(e.target.checked)} />
+          <span>Allow adding all {su.catalogue.length} furniture types, not only this task&apos;s {su.fullCat ? "" : `(${(ctx.task.catalogue ?? []).map((e) => e.category).join(", ") || "none"})`}</span>
+        </label>
+        <div className="muted" style={{ fontSize: 11.5, textWrap: "pretty" }}>Or switch Room to Sandbox in the header to start from an empty room of your own.</div>
+      </div>
+    );
+  }
+  return (
+    <div className="setup">
+      <b>Sandbox room</b>
+      {intro}
+      <div className="grid2">
+        <NumField label="Width (x), m" value={r.width} min={SIZE_LIMITS[0]} max={SIZE_LIMITS[1]} disabled={lock} onCommit={(v) => su.setRoom({ ...r, width: v })} />
+        <NumField label="Depth (z), m" value={r.depth} min={SIZE_LIMITS[0]} max={SIZE_LIMITS[1]} disabled={lock} onCommit={(v) => su.setRoom({ ...r, depth: v })} />
+      </div>
+      <div style={{ fontSize: 12, fontWeight: 600, marginTop: 2 }}>Doors</div>
+      {r.doors.map((d, i) => (
+        <div key={d.id}>
+          <div className="door">
+            <label className="num">{d.id}
+              <select value={d.wall} disabled={lock} onChange={(e) => { const wall = e.target.value as Door["wall"]; setDoor(i, { wall, offset: Math.round((wallLen(wall) / 2) * 100) / 100 }); }}>
+                {WALLS.map((w) => <option key={w} value={w}>{w}</option>)}
+              </select>
+            </label>
+            <NumField label="centre at, m" value={d.offset} min={0} max={wallLen(d.wall)} disabled={lock} onCommit={(v) => setDoor(i, { offset: v })} />
+            <NumField label="width, m" value={d.width} min={0.6} max={2} disabled={lock} onCommit={(v) => setDoor(i, { width: v })} />
+            <button className="tool" title="Remove door" aria-label={`Remove ${d.id}`} disabled={lock} onClick={() => su.setRoom({ ...r, doors: r.doors.filter((_, k) => k !== i) })}><Icon name="delete" size={16} /></button>
+          </div>
+          {!fits(d) && <div style={{ fontSize: 11.5, color: RED, marginTop: 3 }}>Does not fit on the {d.wall} wall ({wallLen(d.wall)} m long).</div>}
+        </div>
+      ))}
+      <button className="btn-light" disabled={lock} onClick={addDoor}><Icon name="add" size={16} />Add door</button>
+      <div className="muted" style={{ fontSize: 11.5, textWrap: "pretty" }}>
+        The room starts empty. Ask the agent to furnish it, e.g. &quot;Add a sofa against the north wall&quot;. Positions run from the north-west corner: x to the east, z to the south. It can add:
+      </div>
+      <div className="chips">{su.catalogue.map((e) => <span key={e.category} title={`${e.width} × ${e.depth} m`}>{e.category}</span>)}</div>
+      {lock && <div className="muted" style={{ fontSize: 11.5 }}>A turn has run, so the room is fixed. Use the restart button in the header to change it.</div>}
+    </div>
   );
 }
 

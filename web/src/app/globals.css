@@ -72,6 +72,19 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .composer input:not([type="checkbox"]):disabled { background: var(--bg); }
 .composer input:not([type="checkbox"]):focus { border-color: var(--ink); outline: none; }
 
+.setup { flex: 1; min-height: 0; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.setup b { font-size: 14px; }
+.setup .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.setup .num { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--ink-3); }
+.setup input[type="number"], .setup select { height: 30px; width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; font: 12px var(--mono); background: #fff; color: var(--ink); }
+.setup .door { display: grid; grid-template-columns: 1.15fr 1fr 1fr 30px; gap: 6px; align-items: end; }
+.setup .check { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; text-wrap: pretty; }
+.setup .check input { margin-top: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chips span { font: 11px var(--mono); padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; background: #fbfbf9; color: var(--ink-2); }
+.btn-light { height: 30px; border: 1px dashed #b9b9b2; border-radius: 6px; background: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; }
+.btn-light:disabled, .tool:disabled { opacity: 0.45; cursor: not-allowed; }
+
 /* viewport */
 .viewport { flex: 1; min-width: 0; position: relative; background: #fbfbf9; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .float { position: absolute; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
