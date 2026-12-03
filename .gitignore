@@ -9,6 +9,7 @@ docs/ai-log.md
 .impeccable/
 *.db-journal
 *.log
+.demo/
 
 # python
 __pycache__/
