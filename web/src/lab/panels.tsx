@@ -1,118 +1,166 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { CONDS, METRICS, OUT, RUN, TURNS, attemptCount, frame, goldRows, rules, sceneObjects, turnPass, type CondId } from "./model";
-import { GREEN, Icon, Ids, RED, Spinner } from "./bits";
+import type { Task } from "@/types/generated";
+import { CONDITIONS, CONDITION_NAME, type Condition } from "./api";
+import { AMBER, GREEN, Icon, Ids, RED, Spinner } from "./bits";
+import { ATTEMPT_LABEL, committedAttempt, deletedAt, objectsAt, replyLines, scoredPass, totals, unsatisfied, verdict, VERDICT_LABEL, type Track, type Verdict } from "./track";
 
-export interface LabState {
-  mode: "ready" | "empty" | "loading";
-  screen: "single" | "compare";
+export interface UI {
+  mode: "replay" | "live";
+  layout: "single" | "compare";
+  cond: Condition;
+  /** displayed turn, 0 = starting layout */
   turn: number;
+  /** selected attempt of the displayed turn (null = the committed one) */
   att: number | null;
   sel: string | null;
-  tab: string;
+  tab: "Checker" | "Scene" | "Metrics";
   plan: boolean;
-  evalOn: boolean;
-  cond: CondId;
-  playing: boolean;
-  live: boolean;
   input: string;
-  loadTurn: number;
+  playing: boolean;
+  /** live: run each instruction on all four conditions */
+  liveAll: boolean;
 }
-/** Derived view of the state shared by every panel. */
+/** Everything the panels read. */
 export interface Ctx {
-  s: LabState;
-  set: (p: Partial<LabState>) => void;
-  /** displayed turn (0 = starting layout) */
+  ui: UI;
+  set: (p: Partial<UI>) => void;
+  /** displayed turn of the selected condition, clamped to what is logged */
   t: number;
-  /** displayed attempt index */
-  ai: number;
-  empty: boolean;
-  loading: boolean;
+  track: Track;
+  tracks: Record<Condition, Track>;
+  task: Task;
+  pending: Partial<Record<Condition, string>>;
+  mode: UI["mode"];
+  backend: string | null;
 }
-const cond = (c: CondId) => CONDS.find((x) => x.id === c)!;
+
 const mono: CSSProperties = { fontFamily: "var(--mono)" };
+const FEEDBACK_SHOWN = new Set<Condition>(["A+C", "B"]);
+const TYPE_LABEL: Record<string, string> = { simple: "Simple", constraint: "+Constraint", reference: "Reference", correction: "Correction", undo: "Undo", add: "Add", delete: "Delete", swap: "Swap" };
+const VERDICT_STYLE: Record<Verdict, { bg: string; fg: string; icon: string; dot: string }> = {
+  pass: { bg: "#E6F4EC", fg: GREEN, icon: "check", dot: "#3BB273" },
+  fail: { bg: "#FBE9E9", fg: RED, icon: "close", dot: "#D64545" },
+  flag: { bg: "#FFF3DC", fg: AMBER, icon: "priority_high", dot: "#E8A33D" },
+  noop: { bg: "#F1F1EE", fg: "#4A4A46", icon: "remove", dot: "#B9B9B2" },
+};
+
+const CARD_ICON: Record<Verdict, string> = { pass: "check_circle", fail: "cancel", flag: "error", noop: "do_not_disturb_on" };
+
+/** The attempt shown for turn t (1-based): the selected one, else the committed one. */
+function shownAttempt({ ui, track }: Ctx, t: number) {
+  const log = track.logs[t - 1];
+  if (!log) return { log: undefined, ai: -1 };
+  const n = log.attempts.length, fallback = log.committed ?? n - 1;
+  return { log, ai: ui.att != null && ui.att < n ? ui.att : fallback };
+}
 
 /* ---------------------------------------------------------------- dialogue */
 
-export function DialoguePanel({ ctx, onRun, onLoad }: { ctx: Ctx; onRun: () => void; onLoad: () => void }) {
-  const { s, set, empty, loading, t, ai } = ctx, ci = cond(s.cond);
-  const lastTurn = empty ? 0 : loading ? s.loadTurn : 4;
-  const turns = Array.from({ length: lastTurn }, (_, i) => i + 1);
+export function DialoguePanel({ ctx, onSend }: { ctx: Ctx; onSend: () => void }) {
+  const { ui, set, track, t, pending, mode } = ctx, c = ui.cond, busy = !!pending[c];
+  const allConds = ui.layout === "compare" || ui.liveAll;
+  const anyBusy = Object.keys(pending).length > 0;
   return (
     <section className="panel" aria-label="Dialogue">
       <div className="panel-head">
         <b>Dialogue</b>
-        <span className="mono muted" style={{ fontSize: 11 }}>{ci.code} · {ci.name}</span>
+        <span className="mono muted" style={{ fontSize: 11 }}>{c} · {CONDITION_NAME[c]}</span>
       </div>
-      {empty ? (
+      {track.texts.length === 0 ? (
         <div className="empty">
           <div style={{ width: 40, height: 40, border: "1px dashed #B9B9B2", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center" }}><Icon name="forum" size={20} /></div>
-          <b>No dialogue loaded</b>
-          <div>The room shows its starting layout. Load a recorded dialogue to step through it, or switch to Live and type an instruction.</div>
-          <button className="btn-dark" style={{ height: 34, marginTop: 6, fontSize: 13 }} onClick={onLoad}>Load chair-correction-04</button>
+          {mode === "live" ? (
+            <>
+              <b>Talk to the agent</b>
+              <div>Type an instruction below. It runs through condition {c} exactly as in the experiment: same prompt, executor, checker and retries.</div>
+            </>
+          ) : (
+            <>
+              <b>No recorded turns</b>
+              <div>This run has no logs for this dialogue. Pick another dialogue or run, or switch to Live.</div>
+            </>
+          )}
         </div>
       ) : (
         <div className="turns">
-          {turns.map((n) => {
-            const pending = loading && n === s.loadTurn, out = OUT[s.cond][n]!, pass = !RUN[s.cond][n].f, selT = n === s.turn;
-            const cur = n === t ? ai : out.length - 1, last = out[out.length - 1], open = selT && !pending;
+          {track.texts.map((text, i) => {
+            const n = i + 1, log = track.logs[i], running = !log && busy && i === track.texts.length - 1, sel = n === t;
+            const type = track.types[i];
+            const v = log ? verdict(track, i) : null;
+            const shown = sel ? shownAttempt(ctx, n).ai : log ? (log.committed ?? log.attempts.length - 1) : -1;
+            const a = log && shown >= 0 ? log.attempts[shown] : null;
             return (
               <div key={n} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <div className="bubble" onClick={() => !loading && set({ turn: n, att: null })} style={{ boxShadow: selT ? "0 0 0 1.5px #1C1C1A" : "none" }}>
+                <div className="bubble" onClick={() => log && set({ turn: n, att: null })} style={{ boxShadow: sel ? "0 0 0 1.5px #1C1C1A" : "none", opacity: log || running ? 1 : 0.55 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}>
                     <span className="mono muted" style={{ fontSize: 11 }}>T{n}</span>
-                    <span className="tag">{TURNS[n][1]}</span>
+                    {type && <span className="tag">{TYPE_LABEL[type] ?? type}</span>}
                   </div>
-                  {TURNS[n][0]}
+                  {text}
                 </div>
-                <div className="card" style={{ borderColor: selT ? "#1C1C1A" : undefined }}>
-                  <button className="card-head" aria-expanded={open} onClick={() => !loading && set({ turn: n, att: null })}>
-                    {pending ? <Spinner /> : <Icon name={pass ? "check_circle" : "cancel"} color={pass ? GREEN : RED} />}
-                    <span className="pv">{pending ? "Running attempt 1…" : last.lines[last.lines.length - 1]}</span>
-                    <span className="muted" style={{ fontSize: 11, flex: "none" }}>{pending ? cond(s.cond).code : out.length > 1 ? `${out.length} attempts` : "1 attempt"}</span>
-                    <Icon name={open ? "expand_less" : "expand_more"} color="var(--ink-3)" />
-                  </button>
-                  {open && (
-                    <div className="attempts">
-                      {out.map((o, i) => {
-                        const ok = i === out.length - 1 ? pass : false, on = i === cur;
-                        return (
-                          <div key={i} className={on ? "attempt on" : "attempt"} onClick={(e) => { e.stopPropagation(); set({ turn: n, att: i }); }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 5 }}>
-                              <span style={{ fontSize: 11, fontWeight: 600 }}>{out.length > 1 ? `Attempt ${i + 1}` : "Output"}</span>
-                              <Icon name={ok ? "check_circle" : "cancel"} size={15} color={ok ? GREEN : RED} />
-                              <span style={{ flex: 1 }} />
-                              <span className="muted" style={{ fontSize: 10.5 }}>{on ? "shown in room" : "click to view"}</span>
+                {(log || running) && (
+                  <div className="card" style={{ borderColor: sel ? "#1C1C1A" : undefined }}>
+                    <button className="card-head" aria-expanded={sel} onClick={() => log && set({ turn: n, att: null })}>
+                      {running ? <Spinner /> : <Icon name={CARD_ICON[v!.v]} color={VERDICT_STYLE[v!.v].fg} />}
+                      <span className="pv">{running ? `Running on ${c}…` : a ? replyLines(a.parsed, a.raw)[0] : "no valid reply"}</span>
+                      {log && <span className="muted" style={{ fontSize: 11, flex: "none" }}>{log.attempts.length > 1 ? `${log.attempts.length} attempts` : "1 attempt"}</span>}
+                      {log && <Icon name={sel ? "expand_less" : "expand_more"} color="var(--ink-3)" />}
+                    </button>
+                    {sel && log && (
+                      <div className="attempts">
+                        {log.attempts.map((at, k) => {
+                          const on = k === shown, committed = k === log.committed, bad = unsatisfied(at.feedback);
+                          const ok = at.schema_valid && (committed ? v!.v === "pass" : bad.length === 0);
+                          return (
+                            <div key={k} className={on ? "attempt on" : "attempt"} onClick={(e) => { e.stopPropagation(); set({ turn: n, att: k }); }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 5 }}>
+                                <span style={{ fontSize: 11, fontWeight: 600 }}>{log.attempts.length > 1 ? `${k + 1}. ${ATTEMPT_LABEL[at.kind]}` : "Output"}</span>
+                                <Icon name={ok ? "check_circle" : "cancel"} size={15} color={ok ? GREEN : RED} />
+                                <span style={{ flex: 1 }} />
+                                <span className="muted" style={{ fontSize: 10.5 }}>{committed ? "committed · shown in room" : at.schema_valid ? "not committed" : "invalid reply"}</span>
+                              </div>
+                              {replyLines(at.parsed, at.raw).map((l, j) => <div key={j} className="code"><Ids text={l} sel={ui.sel} /></div>)}
+                              {bad.slice(0, 2).map((f, j) => (
+                                <div key={j} className="note"><span style={{ flex: "none" }}>{f.source}:</span><span>{f.failure_mode ?? f.repair_hint}</span></div>
+                              ))}
+                              {bad.length > 2 && <div className="note" style={{ borderTop: 0, paddingTop: 0, marginTop: 2 }}>+{bad.length - 2} more in the Checker tab</div>}
                             </div>
-                            {o.lines.map((l, k) => <div key={k} className="code"><Ids text={l} sel={s.sel} /></div>)}
-                            {o.note && <div className="note"><span style={{ flex: "none" }}>checker:</span><span>{o.note}</span></div>}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
       )}
-      <div className="composer">
+      <form className="composer" onSubmit={(e) => { e.preventDefault(); onSend(); }}>
         <input
-          value={s.input}
+          value={ui.input}
           onChange={(e) => set({ input: e.target.value })}
-          disabled={!s.live}
+          disabled={mode !== "live"}
+          maxLength={500}
           aria-label="Instruction"
-          placeholder={s.live ? 'Type an instruction, e.g. "Put the lamp next to the shelf"' : "Replay mode. Switch to Live to type an instruction"}
+          placeholder={mode === "live" ? 'e.g. "Move the lamp next to the sofa"' : "Replay mode. Switch to Live to type an instruction"}
         />
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span className="muted" style={{ fontSize: 11.5 }}>
-            {loading ? `Running turn ${s.loadTurn}…` : s.live ? `Runs on ${ci.code}` : empty ? "Replay: runs turn 1" : "Replay: runs the next recorded turn"}
-          </span>
-          <button className="btn-dark" onClick={onRun} disabled={loading}><Icon name="play_arrow" />Run turn</button>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          {mode === "live" ? (
+            <label className="muted" style={{ fontSize: 11.5, display: "flex", alignItems: "center", gap: 6 }}>
+              <input type="checkbox" checked={allConds} disabled={ui.layout === "compare"} onChange={(e) => set({ liveAll: e.target.checked })} />
+              Run on all four conditions
+            </label>
+          ) : (
+            <span className="muted" style={{ fontSize: 11.5 }}>Click a turn, or press play below</span>
+          )}
+          <button type="submit" className="btn-dark" disabled={mode !== "live" || !ui.input.trim() || (allConds ? anyBusy : busy)}>
+            {busy ? <Spinner /> : <Icon name="play_arrow" />}Run turn
+          </button>
         </div>
-      </div>
+      </form>
     </section>
   );
 }
@@ -120,158 +168,181 @@ export function DialoguePanel({ ctx, onRun, onLoad }: { ctx: Ctx; onRun: () => v
 /* --------------------------------------------------------------- inspector */
 
 export function InspectorPanel({ ctx }: { ctx: Ctx }) {
-  const { s, set, empty, loading, t, ai } = ctx, c = s.cond, ci = cond(c), fr = frameOf(ctx);
-  const names = ["Checker", "Scene", ...(s.evalOn ? ["Gold"] : []), "Metrics"];
-  const tab = names.includes(s.tab) ? s.tab : "Checker";
-  const rs = t > 0 ? rules(t, fr.f) : [], nPass = rs.filter((r) => r.ok).length, nAtt = attemptCount(c, t);
-  const selIn = (str: string) => !!s.sel && str.includes(s.sel);
-  const note = loading ? `Turn ${s.loadTurn} is running. Showing turn ${t} until it finishes.`
-    : tab === "Checker" ? `${nPass} of ${rs.length} rules pass · turn ${t}${nAtt > 1 ? ` · attempt ${ai + 1}` : ""}`
-    : tab === "Metrics" ? `${ci.code} ${ci.name} · whole dialogue · seed 3` : `${ci.code} ${ci.name} · turn ${t}`;
+  const { ui, set, t, track } = ctx, c = ui.cond, names: UI["tab"][] = ["Checker", "Scene", "Metrics"];
   return (
     <section className="panel" aria-label="Inspector">
       <div className="tabs" role="tablist">
-        {names.map((n) => <button key={n} role="tab" aria-selected={n === tab} onClick={() => set({ tab: n })}>{n}</button>)}
+        {names.map((n) => <button key={n} role="tab" aria-selected={n === ui.tab} onClick={() => set({ tab: n })}>{n}</button>)}
       </div>
-      {empty ? (
-        <div className="empty">Checker results, scene changes and metrics appear after the first turn runs.</div>
-      ) : (
-        <div style={{ flex: 1, minHeight: 0, overflow: "auto", display: "flex", flexDirection: "column" }}>
-          <div className="muted" style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 14px 8px", fontSize: 11.5 }}>
-            {loading && <Spinner />}<span>{note}</span>
-          </div>
-          {tab === "Checker" && rs.map((r, i) => (
-            <div key={i} className={selIn(r.rule) ? "row sel" : "row"}>
-              <Icon name={r.ok ? "check_circle" : "cancel"} size={17} color={r.ok ? GREEN : RED} style={{ marginTop: 1 }} />
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div className="code" style={{ fontSize: 12, fontWeight: 500, lineHeight: "inherit" }}><Ids text={r.rule} sel={s.sel} /></div>
-                <div style={{ ...mono, fontSize: 11.5, marginTop: 2, color: r.ok ? "var(--ink-2)" : "#B23232" }}>{r.val}</div>
-                {r.hint && <div style={{ fontSize: 12, color: "var(--ink-2)", marginTop: 3, textWrap: "pretty" }}>{r.hint}</div>}
-              </div>
-            </div>
-          ))}
-          {tab === "Scene" && <SceneTable ctx={ctx} />}
-          {tab === "Gold" && t > 0 && (
-            <div>
-              {goldRows(t, fr.f).map((g, i) => {
-                const col = { edit: ["#2F6FED", "#1B4FC4"], preserve: ["#B9B9B2", "#4A4A46"], forbid: ["#D64545", "#B23232"] }[g.tag];
-                return (
-                  <div key={i} className={selIn(g.rule) ? "row sel" : "row"} style={{ alignItems: "center" }}>
-                    <Icon name={g.ok ? "check_circle" : "cancel"} size={17} color={g.ok ? GREEN : RED} />
-                    <span className="gold-tag" style={{ borderColor: col[0], color: col[1] }}>{g.tag}</span>
-                    <div className="code" style={{ fontSize: 12, lineHeight: "inherit", minWidth: 0 }}><Ids text={g.rule} sel={s.sel} /></div>
-                  </div>
-                );
-              })}
-              <div className="muted" style={{ padding: "10px 14px", borderTop: "1px solid var(--line-soft)", fontSize: 11.5, textWrap: "pretty" }}>
-                Gold constraints are hidden from the model and the checker. They are only used for scoring.
-              </div>
-            </div>
-          )}
-          {tab === "Metrics" && <MetricsGrid c={c} />}
-        </div>
-      )}
+      <div style={{ flex: 1, minHeight: 0, overflow: "auto", display: "flex", flexDirection: "column" }}>
+        {ui.tab === "Checker" && (t === 0 ? <Note>Checker results appear once a turn has run. Select a turn on the left or below.</Note> : <CheckerTab ctx={ctx} />)}
+        {ui.tab === "Scene" && <SceneTable ctx={ctx} />}
+        {ui.tab === "Metrics" && <MetricsTab ctx={ctx} />}
+      </div>
+      <div className="muted" style={{ padding: "8px 14px", borderTop: "1px solid var(--line)", fontSize: 11, textWrap: "pretty" }}>
+        {FEEDBACK_SHOWN.has(c) ? `${c}: checker feedback is sent back to the model, up to 2 retries.` : `${c}: the checker runs, but its feedback is not shown to the model.`}
+        {track.scores.some(Boolean) ? " Pass/fail comes from the evaluator's scores." : " No gold here: pass/fail is the checker's view only."}
+      </div>
     </section>
   );
 }
 
-const frameOf = ({ s, t, ai }: Ctx) => frame(s.cond, t, ai);
+const Note = ({ children }: { children: React.ReactNode }) => <div className="muted" style={{ padding: "12px 14px", fontSize: 12, textWrap: "pretty" }}>{children}</div>;
+
+function CheckerTab({ ctx }: { ctx: Ctx }) {
+  const { ui, t } = ctx, { log, ai } = shownAttempt(ctx, t);
+  if (!log) return <Note>Turn {t} has not been recorded.</Note>;
+  const a = log.attempts[ai], bad = unsatisfied(a.feedback), sel = (ids: string[]) => !!ui.sel && ids.includes(ui.sel);
+  return (
+    <>
+      <div className="muted" style={{ padding: "10px 14px 8px", fontSize: 11.5 }}>
+        Turn {t} · {log.attempts.length > 1 ? `attempt ${ai + 1} of ${log.attempts.length} (${ATTEMPT_LABEL[a.kind].toLowerCase()})` : "single attempt"} · {bad.length} of {a.feedback.length} unsatisfied
+      </div>
+      {!a.schema_valid && <div className="row"><Icon name="cancel" size={17} color={RED} /><div style={{ fontSize: 12 }}>The reply did not match the schema, so nothing was applied.</div></div>}
+      {a.schema_valid && a.feedback.length === 0 && <Note>The checker found nothing to report.</Note>}
+      {[...a.feedback].sort((p, q) => Number(q.status === "unsatisfied") - Number(p.status === "unsatisfied")).map((f, i) => {
+        const ok = f.status === "satisfied", icon = ok ? "check_circle" : f.status === "unknown" ? "help" : "cancel", col = ok ? GREEN : f.status === "unknown" ? "var(--ink-3)" : RED;
+        return (
+          <div key={i} className={sel(f.matched_ids) ? "row sel" : "row"}>
+            <Icon name={icon} size={17} color={col} style={{ marginTop: 1 }} />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="code" style={{ fontSize: 12, fontWeight: 500, lineHeight: "inherit" }}><Ids text={`${f.source}(${f.matched_ids.join(", ")})`} sel={ui.sel} /></div>
+              {f.failure_mode && <div style={{ ...mono, fontSize: 11.5, marginTop: 2, color: ok ? "var(--ink-2)" : "#B23232" }}><Ids text={f.failure_mode} sel={ui.sel} /></div>}
+              {f.repair_hint && <div style={{ fontSize: 12, color: "var(--ink-2)", marginTop: 3, textWrap: "pretty" }}><Ids text={f.repair_hint} sel={ui.sel} /></div>}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
 
 function SceneTable({ ctx }: { ctx: Ctx }) {
-  const { s, set, t, ai } = ctx, f2 = (v: number) => v.toFixed(2);
-  const rows = [...sceneObjects(s.cond, t, ai), { id: "door_1", x: 4.15, z: 0, r: 0, w: 0.9, d: 0.04, delta: 0 }];
+  const { ui, set, t, track } = ctx, f2 = (v: number) => v.toFixed(2);
+  const rows = objectsAt(track, t), gone = deletedAt(track, t);
   return (
-    <div style={{ padding: "0 8px 8px" }}>
+    <div style={{ padding: "8px 8px" }}>
       <div className="scene">
-        {["id", "x", "z", "rot", "w", "d", "Δ m"].map((h) => <div key={h} className="h">{h}</div>)}
+        {["id", "x", "z", "yaw", "w", "d", "Δ m"].map((h) => <div key={h} className="h">{h}</div>)}
         {rows.map((o) => {
-          const sel = o.id === s.sel, moved = o.delta > 0.05, cls = sel ? "sel" : moved ? "moved" : undefined;
-          const click = () => set({ sel: o.id });
-          const cell = (k: string, v: string, st?: CSSProperties) => <div key={k} className={cls} onClick={click} style={{ cursor: "pointer", ...st }}>{v}</div>;
+          const sel = o.id === ui.sel, moved = o.delta > 0.05 || o.turned > 0.5 || o.added, cls = sel ? "sel" : moved ? "moved" : undefined;
+          const cell = (k: string, v: string, st?: CSSProperties) => <div key={k} className={cls} onClick={() => set({ sel: o.id })} style={{ cursor: "pointer", ...st }}>{v}</div>;
           return [
-            cell("id", o.id, { fontWeight: sel ? 600 : 400, color: sel ? "#1B4FC4" : undefined }), cell("x", f2(o.x)), cell("z", f2(o.z)), cell("r", `${o.r}°`),
+            cell("id", o.id, { fontWeight: sel ? 600 : 400, color: sel ? "#1B4FC4" : undefined, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }), cell("x", f2(o.x)), cell("z", f2(o.z)), cell("r", `${Math.round(o.r)}°`),
             cell("w", f2(o.w), { color: "var(--ink-3)" }), cell("d", f2(o.d), { color: "var(--ink-3)" }),
-            cell("dl", moved ? `+${f2(o.delta)}` : "0.00", { fontWeight: moved ? 600 : 400, color: moved ? "#8A5A0B" : "var(--ink-3)" }),
+            cell("dl", o.added ? "new" : o.delta > 0.005 ? `+${f2(o.delta)}` : o.turned > 0.5 ? `${Math.round(o.turned)}°` : "0.00", { fontWeight: moved ? 600 : 400, color: moved ? AMBER : "var(--ink-3)" }),
           ];
         })}
+        {gone.map((b) => [
+          <div key={b.id} style={{ textDecoration: "line-through", color: "var(--ink-3)" }}>{b.id}</div>,
+          ...["x", "z", "r", "w", "d"].map((k) => <div key={b.id + k} style={{ color: "var(--ink-3)" }}>–</div>),
+          <div key={b.id + "dl"} style={{ color: RED, fontWeight: 600 }}>deleted</div>,
+        ])}
       </div>
       <div className="muted" style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 6px 0", fontSize: 11.5 }}>
         <span style={{ width: 10, height: 10, background: "#FFF3DC", border: "1px solid #E8A33D", borderRadius: 2 }} />
-        Moved more than the 0.05 m threshold this turn
+        {t === 0 ? "Starting layout" : `Changed in turn ${t} (moved more than 0.05 m, turned, or added)`}
       </div>
     </div>
   );
 }
 
-function MetricsGrid({ c }: { c: CondId }) {
-  const M = METRICS[c];
-  const items = [
-    ["Success", M[0], "turns passing gold", M[0] === "4 / 4" ? GREEN : undefined], ["Unintended-change rate", M[1], "lower is better", M[1] === "0.00" ? undefined : "#8A5A0B"],
-    ["Preservation rate", M[2], "higher is better"], ["Tokens", M[3], "prompt + output"], ["Seconds", M[4], "model + checker"], ["Cost", M[5], "per dialogue"],
-  ] as [string, string, string, string | undefined][];
-  return (
-    <div className="metrics">
-      {items.map(([label, val, sub, fg]) => (
-        <div key={label} className="metric">
-          <div className="muted" style={{ fontSize: 11.5 }}>{label}</div>
-          <div style={{ ...mono, fontSize: 22, fontWeight: 500, marginTop: 2, color: fg }}>{val}</div>
-          <div className="mono muted" style={{ fontSize: 11, marginTop: 2 }}>{sub}</div>
-        </div>
-      ))}
+function MetricsTab({ ctx }: { ctx: Ctx }) {
+  const { t, track } = ctx, log = track.logs[t - 1], row = track.scores[t - 1], all = totals(track);
+  const tile = (label: string, val: string, sub: string, fg?: string) => (
+    <div key={label} className="metric">
+      <div className="muted" style={{ fontSize: 11.5 }}>{label}</div>
+      <div style={{ ...mono, fontSize: 20, fontWeight: 500, marginTop: 2, color: fg }}>{val}</div>
+      <div className="mono muted" style={{ fontSize: 11, marginTop: 2 }}>{sub}</div>
     </div>
+  );
+  const sec = (s: number) => (s < 60 ? `${s.toFixed(1)} s` : `${(s / 60).toFixed(1)} min`);
+  return (
+    <>
+      {log && (
+        <>
+          <div className="muted" style={{ padding: "10px 14px 8px", fontSize: 11.5 }}>Turn {t}</div>
+          <div className="metrics">
+            {row && tile("Turn success", scoredPass(row) ? "pass" : "fail", "goals, physics, standing", scoredPass(row) ? GREEN : RED)}
+            {row && tile("Goals met", `${row.goals_met} / ${row.goals_total}`, "this turn's gold goals")}
+            {row && tile("Standing kept", `${row.standing_kept} / ${row.standing_total}`, "earlier constraints")}
+            {row && tile("Unintended", row.non_targets ? `${row.unintended} / ${row.non_targets}` : "–", "non-targets changed", row.unintended && row.unintended !== "0" ? AMBER : undefined)}
+            {tile("Attempts", String(log.attempts.length), log.committed == null ? "none committed" : `#${log.committed + 1} committed`)}
+            {tile("Tokens", ((log.tokens.prompt ?? 0) + (log.tokens.completion ?? 0)).toLocaleString(), "prompt + output")}
+            {tile("Seconds", sec(log.latency), "model time")}
+            {tile("Cost", `$${log.cost.toFixed(4)}`, "this turn")}
+          </div>
+        </>
+      )}
+      <div className="muted" style={{ padding: "10px 14px 8px", fontSize: 11.5 }}>Whole dialogue so far · {track.condition}</div>
+      <div className="metrics">
+        {tile(all.scored ? "Turns passing" : "Turns clean", `${all.passed} / ${all.turns}`, all.scored ? "scored by the evaluator" : "checker view, no gold")}
+        {tile("Attempts", String(all.attempts), "incl. retries")}
+        {tile("Tokens", all.tokens.toLocaleString(), "prompt + output")}
+        {tile("Cost", `$${all.cost.toFixed(4)}`, sec(all.latency))}
+      </div>
+    </>
   );
 }
 
 /* ----------------------------------------------------------------- compare */
 
 export function CompareMatrix({ ctx }: { ctx: Ctx }) {
-  const { s, t, empty } = ctx, sel = (n: number) => !empty && n === t;
+  const { ui, set, t, tracks, task } = ctx;
+  const n = Math.max(...CONDITIONS.map((c) => tracks[c].logs.length), 0), cols = Array.from({ length: n }, (_, i) => i + 1);
+  const scored = CONDITIONS.some((c) => tracks[c].scores.some(Boolean));
   return (
     <div className="matrix-wrap">
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 6 }}>
-        <b>Turn success by condition</b>
-        <span className="muted" style={{ fontSize: 11 }}>office_01 · chair-correction-04 · seed 3 · scored against gold constraints</span>
+        <b>Turn results by condition</b>
+        <span className="muted" style={{ fontSize: 11 }}>{task.dialogue.id} · {scored ? "scored against gold by the evaluator" : "checker view (no gold)"}</span>
       </div>
-      <div className="matrix">
-        <div className="h" />
-        {[1, 2, 3, 4].map((n) => (
-          <div key={n} className="h" style={{ justifyContent: "center", gap: 6, background: sel(n) ? "var(--bg)" : undefined }}>
-            <span className="mono" style={{ fontWeight: 600, fontSize: 12 }}>T{n}</span><span style={{ fontSize: 11, color: "var(--ink-2)" }}>{TURNS[n][1]}</span>
-          </div>
-        ))}
-        <div className="h" style={{ justifyContent: "flex-end", fontSize: 11, color: "var(--ink-2)" }}>Success</div>
-        {CONDS.map((x) => [
-          <div key={x.id} style={{ gap: 8 }}>
-            <span className="mono" style={{ fontWeight: 600, fontSize: 12, width: 28 }}>{x.code}</span>
-            <span style={{ fontSize: 12, fontWeight: x.id === s.cond ? 600 : 400 }}>{x.name}</span>
-          </div>,
-          ...[1, 2, 3, 4].map((n) => {
-            const p = turnPass(x.id, n);
-            return (
-              <div key={x.id + n} style={{ justifyContent: "center", background: sel(n) ? "var(--bg)" : undefined }}>
-                <span className="dot" style={{ background: p ? "#E6F4EC" : "#FBE9E9", color: p ? GREEN : RED }}><Icon name={p ? "check" : "close"} size={15} style={{ fontWeight: 600 }} /></span>
-              </div>
-            );
-          }),
-          <div key={x.id + "s"} className="mono" style={{ justifyContent: "flex-end", fontSize: 12 }}>{[1, 2, 3, 4].filter((n) => turnPass(x.id, n)).length} / 4</div>,
-        ])}
-      </div>
+      {n === 0 ? <div className="muted" style={{ fontSize: 12, padding: "6px 0" }}>No turns yet.</div> : (
+        <div className="matrix" style={{ gridTemplateColumns: `180px repeat(${n}, minmax(0, 1fr)) 64px` }}>
+          <div className="h" style={{ height: 38 }} />
+          {cols.map((k) => (
+            <button key={k} className="h" onClick={() => set({ turn: k, att: null })} style={{ height: 38, flexDirection: "column", justifyContent: "center", gap: 0, background: k === t ? "var(--bg)" : "transparent", border: 0, borderBottom: "1px solid var(--ink)", cursor: "pointer", overflow: "hidden" }}>
+              <span className="mono" style={{ fontWeight: 600, fontSize: 12 }}>T{k}</span>
+              {task.dialogue.turns[k - 1] && ui.mode === "replay" && <span style={{ fontSize: 10.5, color: "var(--ink-2)", whiteSpace: "nowrap" }}>{TYPE_LABEL[task.dialogue.turns[k - 1].type]}</span>}
+            </button>
+          ))}
+          <div className="h" style={{ height: 38, justifyContent: "flex-end", fontSize: 11, color: "var(--ink-2)" }}>{scored ? "Pass" : "Clean"}</div>
+          {CONDITIONS.map((c) => [
+            <div key={c} style={{ gap: 8 }}>
+              <span className="mono" style={{ fontWeight: 600, fontSize: 12, width: 34 }}>{c}</span>
+              <span style={{ fontSize: 12, fontWeight: c === ui.cond ? 600 : 400 }}>{CONDITION_NAME[c]}</span>
+            </div>,
+            ...cols.map((k) => {
+              const tr = tracks[c], has = k <= tr.logs.length, v = has ? verdict(tr, k - 1).v : null, st = v ? VERDICT_STYLE[v] : null;
+              return (
+                <div key={c + k} style={{ justifyContent: "center", background: k === t ? "var(--bg)" : undefined }}>
+                  {st ? <span className="dot" title={VERDICT_LABEL[v!]} style={{ background: st.bg, color: st.fg }}><Icon name={st.icon} size={15} /></span>
+                    : ctx.pending[c] && k === tr.logs.length + 1 ? <Spinner /> : <span className="muted">·</span>}
+                </div>
+              );
+            }),
+            <div key={c + "s"} className="mono" style={{ justifyContent: "flex-end", fontSize: 12 }}>{tracks[c].logs.filter((_, i) => verdict(tracks[c], i).v === "pass").length} / {tracks[c].logs.length}</div>,
+          ])}
+        </div>
+      )}
     </div>
   );
 }
 
-export function CellHeader({ c, t }: { c: CondId; t: number }) {
-  const x = cond(c), fx = RUN[c][t], pass = !fx.f;
-  const un = Object.values(fx.st ?? {}).filter((v) => v === "unintended").length, retries = t > 0 ? OUT[c][t]!.length - 1 : 0;
+export function CellHeader({ ctx, c }: { ctx: Ctx; c: Condition }) {
+  const tr = ctx.tracks[c], tc = Math.min(ctx.ui.turn, tr.logs.length), log = tr.logs[tc - 1];
+  const v = log ? verdict(tr, tc - 1).v : null, st = v ? VERDICT_STYLE[v] : null, a = log && committedAttempt(log);
+  const retries = log ? log.attempts.length - 1 : 0, flags = a ? unsatisfied(a.feedback).length : 0;
   const badge = (title: string, bg: string, fg: string, icon: string, label: string | number, m?: boolean) => (
     <span title={title} className="badge" style={{ background: bg, color: fg, fontWeight: m ? 400 : 600, fontFamily: m ? "var(--mono)" : undefined }}><Icon name={icon} size={14} />{label}</span>
   );
   return (
     <div className="cell-head">
-      <span className="mono" style={{ fontWeight: 600, fontSize: 12 }}>{x.code}</span>
-      <span style={{ fontSize: 12, color: "var(--ink-2)", flex: 1, whiteSpace: "nowrap", textAlign: "left" }}>{x.name}</span>
-      {badge("Turn result", t === 0 ? "#F1F1EE" : pass ? "#E6F4EC" : "#FBE9E9", t === 0 ? "#4A4A46" : pass ? GREEN : RED, t === 0 ? "remove" : pass ? "check" : "close", t === 0 ? "Start" : pass ? "Pass" : "Fail")}
-      {badge("Unintended changes", un ? "#FFF3DC" : "#F1F1EE", un ? "#8A5A0B" : "#4A4A46", "warning", un, true)}
+      <span className="mono" style={{ fontWeight: 600, fontSize: 12 }}>{c}</span>
+      <span style={{ fontSize: 12, color: "var(--ink-2)", flex: 1, whiteSpace: "nowrap", textAlign: "left" }}>{CONDITION_NAME[c]}{tc < ctx.ui.turn ? ` · at T${tc}` : ""}</span>
+      {ctx.pending[c] && <Spinner />}
+      {badge("Turn result", st?.bg ?? "#F1F1EE", st?.fg ?? "#4A4A46", st?.icon ?? "remove", v ? VERDICT_LABEL[v] : "Start")}
+      {badge("Checker findings", flags ? "#FFF3DC" : "#F1F1EE", flags ? AMBER : "#4A4A46", "warning", flags, true)}
       {badge("Retries", "#F1F1EE", "#4A4A46", "replay", retries, true)}
     </div>
   );
@@ -280,33 +351,37 @@ export function CellHeader({ c, t }: { c: CondId; t: number }) {
 /* ---------------------------------------------------------------- timeline */
 
 export function Timeline({ ctx, onPlay }: { ctx: Ctx; onPlay: () => void }) {
-  const { s, set, empty, loading } = ctx, c = s.cond;
+  const { ui, set, t, track, pending } = ctx, running = !!pending[ui.cond];
+  const nodes = Array.from({ length: track.texts.length + 1 }, (_, i) => i);
   return (
     <footer className="timeline">
-      <button className="play" title="Play dialogue" aria-label={s.playing ? "Pause dialogue" : "Play dialogue"} onClick={onPlay}><Icon name={s.playing ? "pause" : "play_arrow"} size={22} /></button>
+      <button className="play" title="Play dialogue" aria-label={ui.playing ? "Pause dialogue" : "Play dialogue"} onClick={onPlay} disabled={track.logs.length === 0}><Icon name={ui.playing ? "pause" : "play_arrow"} size={22} /></button>
       <div className="track">
-        {empty && <div className="muted" style={{ position: "relative", margin: "13px auto 0", padding: "0 12px", background: "#fff", fontSize: 12, alignSelf: "flex-start" }}>No turns yet</div>}
-        {!empty && [1, 2, 3, 4].map((n) => {
-          const running = loading && n === s.loadTurn, future = loading && n > s.loadTurn, done = !running && !future, pass = turnPass(c, n), selN = n === s.turn;
+        {nodes.map((n) => {
+          const log = n > 0 ? track.logs[n - 1] : undefined, done = n === 0 || !!log, isRunning = running && n === track.texts.length && !log;
+          const v = log ? verdict(track, n - 1).v : null, st = v ? VERDICT_STYLE[v] : null, selN = n === t;
           return (
-            <button key={n} className="node" onClick={() => done && !loading && set({ turn: n, att: null })} aria-current={selN} style={{ color: selN ? "var(--ink)" : "var(--ink-3)", fontWeight: selN ? 600 : 400 }}>
+            <button key={n} className="node" onClick={() => done && set({ turn: n, att: null })} aria-current={selN} style={{ color: selN ? "var(--ink)" : "var(--ink-3)", fontWeight: selN ? 600 : 400 }}>
               <div className="node-mark">
-                {done && OUT[c][n]!.slice(1).map((_, i) => <span key={i} title="Failed attempt" style={{ width: 3, height: 12, borderRadius: 1, background: "#D64545" }} />)}
-                {n === 4 && <Icon name="undo" size={18} color="var(--ink-2)" />}
-                <span className="node-dot" style={{ background: done ? (pass ? "#3BB273" : "#D64545") : "#fff", border: done ? 0 : future ? "1px dashed #B9B9B2" : "1px solid #1C1C1A", boxShadow: selN ? "0 0 0 2px #fff, 0 0 0 4px #1C1C1A" : "none" }}>
-                  {running ? <Spinner /> : done && <Icon name={pass ? "check" : "close"} size={17} />}
+                {log && log.attempts.slice(1).map((_, i) => <span key={i} title="Retry" style={{ width: 3, height: 12, borderRadius: 1, background: "#D64545" }} />)}
+                {track.types[n - 1] === "undo" && <Icon name="undo" size={18} color="var(--ink-2)" />}
+                <span className="node-dot" style={{ background: n === 0 ? "#1C1C1A" : st ? st.dot : "#fff", border: done ? 0 : isRunning ? "1px solid #1C1C1A" : "1px dashed #B9B9B2", boxShadow: selN ? "0 0 0 2px #fff, 0 0 0 4px #1C1C1A" : "none" }}>
+                  {isRunning ? <Spinner /> : n === 0 ? <Icon name="home" size={15} /> : st && <Icon name={st.icon} size={17} />}
                 </span>
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5 }}><span className="mono">T{n}</span><span>{TURNS[n][1]}</span></div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5 }}>
+                <span className="mono">{n === 0 ? "Start" : `T${n}`}</span>
+                {n > 0 && track.types[n - 1] && <span>{TYPE_LABEL[track.types[n - 1]!]}</span>}
+              </div>
             </button>
           );
         })}
       </div>
       <div className="legend">
-        <div><Icon name="adjust" size={15} color="#2F6FED" />Edited target</div>
-        <div><Icon name="warning" size={15} color="#B97A16" />Unintended change</div>
-        <div><Icon name="block" size={15} color="#D64545" />Violation (hatched)</div>
-        <div><Icon name="directions_walk" size={15} color="#23804F" />Path from door</div>
+        <div><Icon name="adjust" size={15} color="#2F6FED" />Changed this turn</div>
+        <div><Icon name="warning" size={15} color="#B97A16" />Intent not met</div>
+        <div><Icon name="block" size={15} color="#D64545" />Collision, bounds, door</div>
+        <div><Icon name="change_history" size={15} color="#6B6B66" />Front of object</div>
       </div>
     </footer>
   );

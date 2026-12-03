@@ -49,6 +49,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .empty b { color: var(--ink); font-size: 14px; }
 .btn-dark { height: 32px; padding: 0 14px; display: flex; align-items: center; gap: 6px; border: 0; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 500; cursor: pointer; }
 .btn-dark:hover { background: #33332f; }
+.btn-dark:disabled { background: #b9b9b2; cursor: not-allowed; }
+.seg button:disabled, .play:disabled { cursor: not-allowed; opacity: 0.5; }
+.banner { flex: none; display: flex; align-items: center; gap: 8px; margin: 8px 8px 0; padding: 6px 8px 6px 12px; border: 1px solid #e8b4b4; border-radius: 8px; background: #fbe9e9; color: #8f2626; font-size: 12.5px; }
 
 /* dialogue */
 .turns { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
@@ -65,9 +68,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .code .hl { background: #dce8ff; color: #1b4fc4; font-weight: 600; }
 .note { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); display: flex; gap: 5px; font: 11px var(--mono); color: #b23232; }
 .composer { flex: none; border-top: 1px solid var(--line); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-.composer input { height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; width: 100%; background: #fff; }
-.composer input:disabled { background: var(--bg); }
-.composer input:focus { border-color: var(--ink); outline: none; }
+.composer input:not([type="checkbox"]) { height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; width: 100%; background: #fff; }
+.composer input:not([type="checkbox"]):disabled { background: var(--bg); }
+.composer input:not([type="checkbox"]):focus { border-color: var(--ink); outline: none; }
 
 /* viewport */
 .viewport { flex: 1; min-width: 0; position: relative; background: #fbfbf9; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
