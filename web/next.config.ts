@@ -1,5 +1,14 @@
 import type { NextConfig } from "next";
 
-const config: NextConfig = { reactStrictMode: true };
+// The page calls /api/*; in development these go to the Python API (c5/api.py).
+const API = process.env.C5_API_URL ?? "http://127.0.0.1:8000";
+
+const config: NextConfig = {
+  reactStrictMode: true,
+  agentRules: false, // do not generate an AGENTS.md on each dev start
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${API}/api/:path*` }];
+  },
+};
 
 export default config;

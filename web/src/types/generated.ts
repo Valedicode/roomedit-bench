@@ -21,6 +21,12 @@ export interface Box {
   depth: number;
 }
 
+export interface CatalogueEntry {
+  category: string;
+  width: number;
+  depth: number;
+}
+
 export interface Dialogue {
   id: string;
   room_id: string;
@@ -77,6 +83,13 @@ export interface Scene {
   room_id: string;
   objects: Box[];
   version: number;
+}
+
+export interface Task {
+  room: Room;
+  scene: Scene;
+  dialogue: Dialogue;
+  catalogue?: CatalogueEntry[];
 }
 
 export interface TokenUsage {
