@@ -32,6 +32,9 @@ OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_CACHE_PATH = Path("runs") / "llm_cache.sqlite"
 # Waits (seconds) before each retry of a rate-limited (429), server-side (5xx) or dropped call.
 RETRY_WAITS = (2.0, 5.0, 10.0, 20.0, 40.0, 60.0)
+# Seconds before a call that has not answered is dropped and retried. The SDK's own retries are
+# off, so a stalled call costs one timeout instead of three.
+CALL_TIMEOUT = 600.0
 
 Messages = list[dict[str, str]]
 
@@ -127,7 +130,9 @@ class OpenRouterBackend:
 
     A call that is rate limited (429), fails on the server side (5xx) or loses its connection is
     retried after each wait in ``retry_waits``; only the final answer reaches the cache and log.
-    Any other error (e.g. 400) is raised at once.
+    A call with no answer after ``CALL_TIMEOUT`` seconds counts as a lost connection. The SDK's
+    own retries are off, so these waits are the only ones. Any other error (e.g. 400) is raised
+    at once.
     """
 
     def __init__(
@@ -143,7 +148,8 @@ class OpenRouterBackend:
             key = api_key or os.environ.get("OPENROUTER_API_KEY")
             if not key:
                 raise RuntimeError("OPENROUTER_API_KEY is not set (see .env.example)")
-            client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=key)
+            client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=key, timeout=CALL_TIMEOUT,
+                            max_retries=0)
         self.client = client
 
     def pin_for(self, model: str) -> str | None:

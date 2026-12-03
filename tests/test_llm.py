@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from c5.llm import (
+    CALL_TIMEOUT,
     Completion,
     FakeModel,
     LLMClient,
@@ -287,6 +288,23 @@ def test_openrouter_requires_key(monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     with pytest.raises(RuntimeError):
         OpenRouterBackend()
+
+
+def test_openrouter_client_has_one_timeout_and_no_sdk_retries():
+    sdk = OpenRouterBackend(api_key="test-key").client
+    assert sdk.timeout == CALL_TIMEOUT and sdk.max_retries == 0
+
+
+def test_a_timed_out_call_is_retried_after_a_wait(schema):
+    import httpx
+    from openai import APITimeoutError
+
+    waits = []
+    timeout = APITimeoutError(request=httpx.Request("POST", "https://openrouter.ai"))
+    backend = OpenRouterBackend(client=flaky_openrouter([timeout]), retry_waits=(1.0, 2.0),
+                                sleep=waits.append)
+    assert backend.complete("m", MSGS, schema, 0.0, 1).text == "{}"
+    assert waits == [1.0]
 
 
 def test_cached_text_is_json_round_trip(tmp_path, schema):
