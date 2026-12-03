@@ -1,4 +1,5 @@
 import csv
+import json
 import shutil
 from pathlib import Path
 
@@ -130,3 +131,51 @@ def test_a_failed_model_call_leaves_the_session_unchanged(dirs, task):
     assert r.status_code == 502 and "provider unavailable" in r.json()["detail"]
     state = c.get(f"/api/live/{sid}").json()
     assert state["turns"] == [] and len(state["scenes"]) == 1
+
+
+SANDBOX = {"id": "mine", "width": 5.0, "depth": 4.0,
+           "doors": [{"id": "door_1", "wall": "south", "offset": 2.5, "width": 0.9}]}
+
+
+def test_the_full_catalogue_covers_every_category_of_the_task_set(dirs, task):
+    cat = api(dirs).get("/api/catalogue").json()
+    by = {e["category"]: (e["width"], e["depth"]) for e in cat}
+    used = {e.category for e in task.catalogue} | {b.category for b in task.scene.objects}
+    assert set(by) == used
+    for e in task.catalogue:  # the catalogue size wins over sizes seen in scenes
+        assert by[e.category] == (e.width, e.depth)
+
+
+def test_a_sandbox_starts_empty_and_can_add_any_category(dirs):
+    catalogue = api(dirs).get("/api/catalogue").json()
+    sofa = catalogue[0]
+    add = json.dumps({"actions": [{"op": "add", "obj": f"{sofa['category']}_1",
+                                   "category": sofa["category"], "relation": None,
+                                   "anchor": None, "amount": None}]})
+    c = api(dirs, backend=FakeModel([add]))
+    s = c.post("/api/live", json={"room": SANDBOX, "condition": "B0"}).json()
+    assert s["room"]["id"] == "sandbox" and s["room"]["doors"] == SANDBOX["doors"]
+    assert s["scenes"][0]["objects"] == [] and s["catalogue"] == catalogue
+    log = c.post(f"/api/live/{s['session_id']}/turns", json={"text": "add one"}).json()
+    [obj] = log["scene_after"]["objects"]
+    assert {k: obj[k] for k in ("category", "width", "depth")} == sofa
+
+
+def test_a_task_session_can_use_the_full_catalogue(dirs, task):
+    c = api(dirs)
+    own = c.post("/api/live", json={"dialogue_id": task.dialogue.id}).json()["catalogue"]
+    full = c.post("/api/live", json={"dialogue_id": task.dialogue.id,
+                                     "full_catalogue": True}).json()["catalogue"]
+    assert len(own) == len(task.catalogue) and len(full) == len(c.get("/api/catalogue").json())
+
+
+@pytest.mark.parametrize("body", [
+    {},  # neither a task nor a room
+    {"dialogue_id": "fx", "room": SANDBOX},  # both
+    {"room": {**SANDBOX, "width": 1.0}},  # too small
+    {"room": {**SANDBOX, "depth": 20.0}},  # too large
+    {"room": {**SANDBOX, "doors": [{"id": "d", "wall": "east", "offset": 3.8, "width": 0.9}]}},
+    {"room": {**SANDBOX, "doors": [SANDBOX["doors"][0], SANDBOX["doors"][0]]}},
+])
+def test_bad_sandbox_rooms_are_refused(dirs, body):
+    assert api(dirs).post("/api/live", json=body).status_code == 422
