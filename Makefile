@@ -26,7 +26,7 @@ evaluate:
 	$(UV) run python -m c5.evaluate score runs/$(RUN) --tasks-dir tasks --out runs/$(RUN)/scores.csv
 
 stats:
-	$(UV) run python -m c5.stats
+	$(UV) run python -m c5.stats runs/$(RUN)
 
 figures:
 	$(UV) run python -m c5.stats --figures
