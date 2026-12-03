@@ -253,4 +253,5 @@ EXPORTED_MODELS: list[type[BaseModel]] = [
     FeedbackRecord,
     TurnLog,
     Dialogue,
+    Task,
 ]

@@ -112,6 +112,33 @@
       "title": "Box",
       "type": "object"
     },
+    "CatalogueEntry": {
+      "additionalProperties": false,
+      "description": "Footprint of a category, used when a typed ``add`` places a new object.",
+      "properties": {
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "depth": {
+          "exclusiveMinimum": 0,
+          "title": "Depth",
+          "type": "number"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "category",
+        "width",
+        "depth"
+      ],
+      "title": "CatalogueEntry",
+      "type": "object"
+    },
     "Dialogue": {
       "additionalProperties": false,
       "description": "A user dialogue. Gold constraints are deliberately not part of this model.",
@@ -448,6 +475,36 @@
         "version"
       ],
       "title": "Scene",
+      "type": "object"
+    },
+    "Task": {
+      "additionalProperties": false,
+      "description": "A room, its starting scene, one dialogue and the size catalogue for adds.\n\nUnknown fields are refused, so a task file can never carry gold (that lives in\ntasks/gold/, read only by the evaluator).",
+      "properties": {
+        "catalogue": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CatalogueEntry"
+          },
+          "title": "Catalogue",
+          "type": "array"
+        },
+        "dialogue": {
+          "$ref": "#/$defs/Dialogue"
+        },
+        "room": {
+          "$ref": "#/$defs/Room"
+        },
+        "scene": {
+          "$ref": "#/$defs/Scene"
+        }
+      },
+      "required": [
+        "room",
+        "scene",
+        "dialogue"
+      ],
+      "title": "Task",
       "type": "object"
     },
     "TokenUsage": {
