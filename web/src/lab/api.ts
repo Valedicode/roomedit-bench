@@ -16,6 +16,7 @@ export interface LiveState {
   session_id: string; condition: Condition; model: string; seed: number; backend: string;
   room: Room; catalogue: CatalogueEntry[]; scenes: Scene[]; turns: TurnLog[];
 }
+export interface LiveStart { dialogue_id?: string; room?: Room; full_catalogue?: boolean; condition: Condition; seed?: number }
 /** One row of a run's scores.csv (all values are strings, as the evaluator writes them). */
 export type ScoreRow = Record<string, string>;
 
@@ -49,6 +50,8 @@ export const api = {
   cells: (run: string) => call<CellSummary[]>(`/api/runs/${q(run)}/cells`),
   cell: (run: string, cell: string) => call<TurnLog[]>(`/api/runs/${q(run)}/cells/${q(cell)}`),
   scores: (run: string, dialogue: string) => call<ScoreRow[]>(`/api/runs/${q(run)}/scores?dialogue_id=${q(dialogue)}`),
-  startLive: (dialogue_id: string, condition: Condition, seed = 1) => call<LiveState>("/api/live", post({ dialogue_id, condition, seed })),
+  catalogue: () => call<CatalogueEntry[]>("/api/catalogue"),
+  /** start from a task (`dialogue_id`) or from a sandbox `room` of your own */
+  startLive: (start: LiveStart) => call<LiveState>("/api/live", post(start)),
   liveTurn: (sid: string, text: string) => call<TurnLog>(`/api/live/${q(sid)}/turns`, post({ text })),
 };

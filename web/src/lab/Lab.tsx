@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Task, TurnLog } from "@/types/generated";
+import type { CatalogueEntry, Room as RoomSpec, Task, TurnLog } from "@/types/generated";
 import { api, CONDITIONS, CONDITION_NAME, type CellSummary, type Condition, type Health, type RunSummary, type ScoreRow, type TaskSummary } from "./api";
 import { Room, type Registry } from "./Room";
 import { Icon, Seg, Spinner } from "./bits";
@@ -17,6 +17,12 @@ const INITIAL: UI = {
 /** A live session per condition, created on its first turn. */
 interface Live { sid: string | null; texts: string[]; logs: TurnLog[] }
 type LiveMap = Record<Condition, Live>;
+const SANDBOX_ROOM: RoomSpec = { id: "sandbox", width: 5, depth: 4, doors: [{ id: "door_1", wall: "south", offset: 2.5, width: 0.9 }] };
+/** The sandbox as a task: an empty room of the user's own, any category can be added. */
+const sandboxTask = (room: RoomSpec, catalogue: CatalogueEntry[]): Task => ({
+  room, scene: { room_id: room.id, objects: [], version: 0 }, catalogue,
+  dialogue: { id: "sandbox", room_id: room.id, split: "live", turns: [] },
+});
 const emptyLive = (): LiveMap => ({ A: { sid: null, texts: [], logs: [] }, "A+C": { sid: null, texts: [], logs: [] }, B0: { sid: null, texts: [], logs: [] }, B: { sid: null, texts: [], logs: [] } });
 
 export default function Lab() {
@@ -24,7 +30,10 @@ export default function Lab() {
   const set = useCallback((p: Partial<UI>) => setUI((prev) => ({ ...prev, ...p })), []);
   const [registry] = useState<Registry>(() => new Map());
   const playTimer = useRef<ReturnType<typeof setInterval>>(undefined);
-  const liveGen = useRef(0); // bumped when the live sessions are discarded; late replies are dropped
+  // bumped when the live sessions are discarded; replies that arrive later are dropped
+  const [gen, setGen] = useState(0);
+  const genRef = useRef(0);
+  useEffect(() => { genRef.current = gen; }, [gen]);
 
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,14 +50,20 @@ export default function Lab() {
   // live
   const [live, setLive] = useState<LiveMap>(emptyLive);
   const [pending, setPending] = useState<Partial<Record<Condition, string>>>({});
+  const [sandbox, setSandbox] = useState(false);
+  const [sbRoom, setSbRoom] = useState<RoomSpec>(SANDBOX_ROOM);
+  const [fullCat, setFullCat] = useState(false);
+  const [catalogue, setCatalogue] = useState<CatalogueEntry[]>([]);
 
   useEffect(() => () => clearInterval(playTimer.current), []);
 
   // ---------------------------------------------------------------- loading
   useEffect(() => {
-    // a view can be linked: ?dialogue=&run=&seed=&cond=&turn=&layout=compare&mode=live
+    // a view can be linked: ?dialogue=&run=&seed=&cond=&turn=&layout=compare&mode=live&sandbox=1
     const q = new URLSearchParams(window.location.search), cond = q.get("cond") as Condition | null;
-    Promise.all([api.health(), api.tasks(), api.runs()]).then(([h, ts, rs]) => {
+    Promise.all([api.health(), api.tasks(), api.runs(), api.catalogue()]).then(([h, ts, rs, cat]) => {
+      setCatalogue(cat);
+      if (q.get("sandbox") === "1") setSandbox(true);
       setUI((p) => ({
         ...p, mode: q.get("mode") === "live" ? "live" : p.mode, layout: q.get("layout") === "compare" ? "compare" : p.layout,
         cond: cond && CONDITIONS.includes(cond) ? cond : p.cond, turn: Number(q.get("turn")) || 0,
@@ -73,7 +88,7 @@ export default function Lab() {
 
   useEffect(() => {
     if (!dialogueId) return;
-    api.task(dialogueId).then((t) => { liveGen.current++; setTask(t); setLive(emptyLive()); setPending({}); set({ att: null, sel: null }); })
+    api.task(dialogueId).then((t) => { setGen((g) => g + 1); setTask(t); setLive(emptyLive()); setPending({}); set({ att: null, sel: null }); })
       .catch((e: Error) => setError(e.message));
   }, [dialogueId, set]);
 
@@ -101,8 +116,12 @@ export default function Lab() {
   }, [ui.mode, runId, dialogueId, activeModel, activeSeed, here, replayKey]);
 
   // ---------------------------------------------------------------- tracks
+  const liveTask = useMemo(() => (sandbox ? sandboxTask(sbRoom, catalogue) : task && fullCat ? { ...task, catalogue } : task), [sandbox, sbRoom, catalogue, task, fullCat]);
+  const shownTask = ui.mode === "live" ? liveTask : task;
+
   const tracks = useMemo(() => {
     const out = {} as Record<Condition, Track>;
+    const task = shownTask;
     if (!task) return null;
     for (const c of CONDITIONS) {
       if (ui.mode === "replay") {
@@ -122,7 +141,7 @@ export default function Lab() {
       }
     }
     return out;
-  }, [task, ui.mode, recorded, replayKey, activeModel, activeSeed, live, pending]);
+  }, [shownTask, ui.mode, recorded, replayKey, activeModel, activeSeed, live, pending]);
 
   const track = tracks?.[ui.cond] ?? null;
   const last = track ? track.logs.length : 0;
@@ -131,29 +150,38 @@ export default function Lab() {
   // ---------------------------------------------------------------- actions
   const send = async () => {
     const text = ui.input.trim();
-    if (!text || !task || ui.mode !== "live") return;
+    if (!text || !liveTask || ui.mode !== "live") return;
     const conds = (ui.layout === "compare" || ui.liveAll ? CONDITIONS : [ui.cond]).filter((c) => !pending[c]);
     if (!conds.length) return;
     set({ input: "" }); setError(null);
     setPending((p) => ({ ...p, ...Object.fromEntries(conds.map((c) => [c, text])) }));
-    const gen = liveGen.current;
+    const mine = genRef.current;
     await Promise.all(conds.map(async (c) => {
       try {
         let sid = live[c].sid;
-        if (!sid) sid = (await api.startLive(task.dialogue.id, c)).session_id;
+        if (!sid) sid = (await api.startLive(sandbox ? { room: sbRoom, condition: c } : { dialogue_id: liveTask.dialogue.id, full_catalogue: fullCat, condition: c })).session_id;
         const log = await api.liveTurn(sid, text);
-        if (gen !== liveGen.current) return;
+        if (mine !== genRef.current) return;
         setLive((m) => ({ ...m, [c]: { sid, texts: [...m[c].texts, text], logs: [...m[c].logs, log] } }));
         setUI((p) => (p.cond === c ? { ...p, turn: log.turn_idx + 1, att: null } : p));
       } catch (e) {
-        if (gen === liveGen.current) setError(`${c}: ${(e as Error).message}`);
+        if (mine === genRef.current) setError(`${c}: ${(e as Error).message}`);
       } finally {
-        if (gen === liveGen.current) setPending((p) => { const q = { ...p }; delete q[c]; return q; });
+        if (mine === genRef.current) setPending((p) => { const q = { ...p }; delete q[c]; return q; });
       }
     }));
   };
 
-  const resetLive = () => { liveGen.current++; setLive(emptyLive()); setPending({}); set({ turn: 0, att: null }); setError(null); };
+  const resetLive = useCallback(() => { setGen((g) => g + 1); setLive(emptyLive()); setPending({}); set({ turn: 0, att: null }); setError(null); }, [set]);
+  const liveStarted = CONDITIONS.some((c) => live[c].logs.length > 0 || !!pending[c]);
+  // change how live sessions start; the current sessions are discarded
+  const changeSandbox = useCallback((v: boolean) => { resetLive(); setSandbox(v); }, [resetLive]);
+  const changeRoom = useCallback((r: RoomSpec) => { resetLive(); setSbRoom(r); }, [resetLive]);
+  const changeFullCat = useCallback((v: boolean) => { resetLive(); setFullCat(v); }, [resetLive]);
+  const setup = useMemo(() => ({
+    sandbox, room: sbRoom, fullCat, catalogue, locked: liveStarted,
+    setSandbox: changeSandbox, setRoom: changeRoom, setFullCat: changeFullCat,
+  }), [sandbox, sbRoom, fullCat, catalogue, liveStarted, changeSandbox, changeRoom, changeFullCat]);
 
   const play = () => {
     clearInterval(playTimer.current);
@@ -181,7 +209,7 @@ export default function Lab() {
     const url = registry.get("single")?.screenshot();
     if (!url || !task) return;
     const a = document.createElement("a");
-    a.href = url; a.download = `${task.dialogue.id}-${ui.cond}-turn${t}.png`; a.click();
+    a.href = url; a.download = `${shownTask?.dialogue.id ?? task.dialogue.id}-${ui.cond}-turn${t}.png`; a.click();
   };
 
   const roomState = (tr: Track): RoomState => {
@@ -189,9 +217,9 @@ export default function Lab() {
     return { room: tr.room, objects: objectsAt(tr, tc), selected: ui.sel, plan: ui.layout === "single" && ui.plan, blockedDoors: blockedDoors(tr, tc) };
   };
 
-  const ctx: Ctx | null = track && task ? { ui, set, t, track, tracks: tracks!, task, pending, mode: ui.mode, backend: health?.backend ?? null } : null;
+  const ctx: Ctx | null = track && shownTask ? { ui, set, t, track, tracks: tracks!, task: shownTask, pending, mode: ui.mode, backend: health?.backend ?? null, setup } : null;
   const busy = !!pending[ui.cond];
-  const caption = !track ? "" : busy ? `running turn ${track.logs.length + 1} · ${ui.cond}` : t === 0 ? `${task?.room.id} · starting layout` : `${ui.cond} · turn ${t}`;
+  const caption = !track ? "" : busy ? `running turn ${track.logs.length + 1} · ${ui.cond}` : t === 0 ? `${shownTask?.room.id} · ${shownTask?.room.width} × ${shownTask?.room.depth} m · start` : `${ui.cond} · turn ${t}`;
   const dev = tasks.filter((x) => x.split === "dev"), test = tasks.filter((x) => x.split !== "dev");
   const recordedHere = new Set(cells.map((c) => c.dialogue_id));
 
@@ -199,6 +227,9 @@ export default function Lab() {
     <div className="lab">
       <header className="header">
         <div className="logo"><i />RoomEdit Lab</div>
+        {ui.mode === "live" && sandbox ? (
+          <div className="field"><span className="muted">Room</span><span className="mono">sandbox · {sbRoom.width} × {sbRoom.depth} m</span></div>
+        ) : (
         <label className="field">
           <span className="muted">Dialogue</span>
           <select value={dialogueId ?? ""} onChange={(e) => { setDialogueId(e.target.value); set({ turn: 0, att: null, sel: null }); }}>
@@ -213,6 +244,7 @@ export default function Lab() {
             ))}
           </select>
         </label>
+        )}
         <Seg label="Mode" value={ui.mode} options={[["replay", "Replay"], ["live", "Live"]]} onChange={(v) => set({ mode: v, turn: 0, att: null, playing: false })} />
         {ui.mode === "replay" ? (
           <>
@@ -238,11 +270,14 @@ export default function Lab() {
             </label>
           </>
         ) : (
+          <>
+          <Seg label="Room" value={sandbox ? "sandbox" : "task"} options={[["task", "Task room"], ["sandbox", "Sandbox"]]} onChange={(v) => setup.setSandbox(v === "sandbox")} />
           <div className="field" title="The live backend is chosen when the API starts (C5_DEMO_BACKEND)">
             <span className="muted">Model</span>
             <span className="mono">{health?.backend === "openrouter" ? "deepseek-v4-flash" : "offline fake"}</span>
             <button className="tool" style={{ width: 24, height: 24 }} title="Start over from the starting layout" aria-label="New session" onClick={resetLive}><Icon name="restart_alt" size={16} /></button>
           </div>
+          </>
         )}
         <div style={{ flex: 1 }} />
         {ui.layout === "single" && (
