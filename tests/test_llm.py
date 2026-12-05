@@ -158,7 +158,8 @@ def test_provider_pin_is_sent_with_no_fallback_and_the_server_is_recorded(schema
 
 @pytest.mark.parametrize(("alias", "provider", "seeded"), [
     ("sonnet", "anthropic", False), ("terra", "openai", True), ("neon", "google-ai-studio", True),
-    ("flash", "deepinfra/fp8", True)])
+    ("flash", "deepinfra/fp8", True), ("ember", "meta", False),
+    ("mistral-small", "mistral/zdr", True), ("ergo", "amazon-bedrock/us", False)])
 def test_listed_models_are_pinned_and_run_at_their_defaults(schema, alias, provider, seeded):
     seen = {}
     backend = OpenRouterBackend(client=fake_openrouter(seen))
