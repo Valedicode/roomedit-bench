@@ -1,0 +1,45 @@
+{
+  "config": {
+    "backend": "OpenRouterBackend",
+    "conditions": [
+      "A",
+      "A+C",
+      "B0",
+      "B"
+    ],
+    "dialogues": [
+      "bedroom_01",
+      "bedroom_02",
+      "dining_01",
+      "living_01",
+      "living_02",
+      "lounge_01",
+      "office_01",
+      "office_02",
+      "studio_01",
+      "studio_02",
+      "study_room_01",
+      "study_room_02",
+      "study_room_03"
+    ],
+    "models": [
+      "meta/muse-ember"
+    ],
+    "provider": {
+      "meta/muse-ember": "meta"
+    },
+    "seeds": [
+      1
+    ],
+    "split": "dev",
+    "temperature": null
+  },
+  "created": "2026-12-05T10:55:16.222666+00:00",
+  "git": {
+    "dirty": true,
+    "sha": "b660a0893ce707df6e3b280881eb8ac34dc635d5"
+  },
+  "python": "3.12.16",
+  "resumed": [],
+  "run_id": "pilot-ember"
+}
