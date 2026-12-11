@@ -772,9 +772,10 @@ def test_scored_case_details(tmp_path):
     assert not b.chain_success  # only 3 of 7 turns logged
 
 
-def ts(all_goal: bool, ok: bool = True) -> ev.TurnScore:
+def ts(all_goal: bool, ok: bool = True, kept: bool = True) -> ev.TurnScore:
     blocked = () if ok else ("door_1",)
-    return ev.TurnScore(turn_idx=0, turn_type="simple", goals={"c1": all_goal}, standing={},
+    return ev.TurnScore(turn_idx=0, turn_type="simple", goals={"c1": all_goal},
+                        standing={"c0": kept},
                         physical=ev.Physical((), (), blocked), non_targets=0, unintended=0,
                         reference_correct=None)
 
@@ -782,8 +783,9 @@ def ts(all_goal: bool, ok: bool = True) -> ev.TurnScore:
 @pytest.mark.parametrize(("turns", "n", "expected"), [
     ([ts(True), ts(True)], 2, True),
     ([ts(True), ts(False)], 2, False),
-    ([ts(True, ok=False), ts(True)], 2, True),  # only the final scene must be valid
+    ([ts(True, ok=False), ts(True)], 2, False),  # every scene must be valid, not only the last
     ([ts(True), ts(True, ok=False)], 2, False),
+    ([ts(True), ts(True, kept=False)], 2, False),  # a standing constraint broken
     ([ts(True)], 2, False),  # incomplete
     ([], 0, False),
 ])
