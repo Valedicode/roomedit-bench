@@ -94,7 +94,9 @@ def _save(fig, out_dir: Path, name: str, header: Sequence[str],
           table: Sequence[Sequence[object]]) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_dir / f"{name}.png", bbox_inches="tight", facecolor="white")
-    fig.savefig(out_dir / f"{name}.pdf", bbox_inches="tight", facecolor="white")
+    # no creation date, so a rebuild gives the same bytes as the committed file
+    fig.savefig(out_dir / f"{name}.pdf", bbox_inches="tight", facecolor="white",
+                metadata={"CreationDate": None})
     plt.close(fig)
     with (out_dir / f"{name}.csv").open("w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
