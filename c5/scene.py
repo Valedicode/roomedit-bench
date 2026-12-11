@@ -25,7 +25,8 @@ class _Model(BaseModel):
 
 Wall = Literal["north", "south", "east", "west"]
 # "oracle" marks replays of a dialogue's reference replies (realisability check), never a model.
-Condition = Literal["A", "A+C", "B0", "B", "oracle"]
+# "A+S" is the exploratory repair control (c5/repair.py), outside the 2x2 design.
+Condition = Literal["A", "A+C", "B0", "B", "A+S", "oracle"]
 Op = Literal["move", "rotate", "add", "delete", "swap", "undo", "nudge"]
 Status = Literal["satisfied", "unsatisfied", "unknown"]
 # Closed vocabulary from docs/relations.md.

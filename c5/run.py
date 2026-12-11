@@ -18,6 +18,10 @@ warnings never cause a retry.
 Retry policy (hard rule 5): one schema-repair retry in all four conditions; up to two checker
 retries only in A+C and B.
 
+A+S (``--conditions A+S``, exploratory, outside the default set) is A with ``c5.repair``
+applied after the executor: the same prompt, schema and retry budget, so its requests share
+A's cache entries for as long as the committed scenes agree.
+
 Oracle replays (``--backend oracle``): each dialogue's reference replies from
 ``<tasks-dir>/oracle/`` go through the same executor and checker, without a model, so the
 evaluator can confirm the gold is satisfiable (docs/gold-format.md, section 7).
@@ -49,7 +53,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from c5 import agents, checker, executor
+from c5 import agents, checker, executor, repair
 from c5.llm import FakeModel, LLMClient, OpenRouterBackend, strict_schema
 from c5.models import resolve as resolve_model
 from c5.scene import (
@@ -69,6 +73,9 @@ from c5.scene import (
 )
 
 CONDITIONS = ("A", "A+C", "B0", "B")
+# Exploratory, never in the default set: A's prompt and retry budget, with every changed object
+# moved to the nearest physically valid pose after the patch is applied (c5/repair.py).
+REPAIR_CONDITIONS = ("A+S",)
 FEEDBACK_CONDITIONS = frozenset({"A+C", "B"})
 MAX_CHECKER_RETRIES = 2
 
@@ -90,7 +97,7 @@ def load_tasks(tasks_dir: Path, split: str | None = None) -> list[Task]:
 
 
 def schema_model_for(condition: str) -> type[BaseModel]:
-    return PosePatch if condition in ("A", "A+C") else TypedReply
+    return PosePatch if agents.arm(condition) == "direct" else TypedReply
 
 
 def run_turn(
@@ -227,6 +234,8 @@ def run_cell(
     check_fn: CheckFn = checker.check,
 ) -> int:
     """Run (or resume) one cell. Returns the number of turns executed in this call."""
+    if condition in REPAIR_CONDITIONS:
+        apply_fn = repair.with_repair(apply_fn)
     path = run_dir / f"{cell_id(model, condition, seed, task.dialogue.id)}.jsonl"
     done = read_completed(path)
     scenes = [task.scene] + [log.scene_after for log in done]
@@ -414,7 +423,9 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="c5.run", description=__doc__.split("\n")[0])
     p.add_argument("--split", default="dev")
     p.add_argument("--models", nargs="+", default=["flash"])
-    p.add_argument("--conditions", nargs="+", default=list(CONDITIONS), choices=CONDITIONS)
+    p.add_argument("--conditions", nargs="+", default=list(CONDITIONS),
+                   choices=CONDITIONS + REPAIR_CONDITIONS,
+                   help="default: the four of the design; A+S is the exploratory repair control")
     p.add_argument("--seeds", type=int, default=1, help="number of seeds (1..N)")
     p.add_argument("--tasks-dir", type=Path, default=Path("tests/fixtures"))
     p.add_argument("--runs-dir", type=Path, default=Path("runs"))
