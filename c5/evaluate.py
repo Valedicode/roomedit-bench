@@ -999,11 +999,16 @@ def score_dialogue(
     return out
 
 
+def turn_success(t: TurnScore) -> bool:
+    """docs/prereg.md: every goal met, the scene physically valid, every standing constraint
+    kept."""
+    return t.all_goal and t.physical_ok and t.standing_kept == t.standing_total
+
+
 def chain_success(turns: Sequence[TurnScore], n_turns: int) -> bool:
-    """Every turn of the dialogue met all its goals and the final scene is physically valid.
-    A run with fewer scored turns than the dialogue has does not succeed."""
-    return (n_turns > 0 and len(turns) == n_turns and all(t.all_goal for t in turns)
-            and turns[-1].physical_ok)
+    """Dialogue success as pre-registered (docs/prereg.md, primary metric): every turn
+    succeeds. A run with fewer scored turns than the dialogue has does not succeed."""
+    return n_turns > 0 and len(turns) == n_turns and all(turn_success(t) for t in turns)
 
 
 @dataclass
