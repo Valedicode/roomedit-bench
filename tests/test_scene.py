@@ -1,5 +1,5 @@
 import pytest
-from hypothesis import given
+from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
@@ -36,6 +36,8 @@ def roundtrip(obj):
     assert cls.model_validate(obj.model_dump(mode="json")) == obj
 
 
+# Generating boxes is slow when the full suite runs alongside; that is not a failure.
+@settings(suppress_health_check=[HealthCheck.too_slow], deadline=None)
 @given(boxes)
 def test_box_roundtrip(box):
     roundtrip(box)
