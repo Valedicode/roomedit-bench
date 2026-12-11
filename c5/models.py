@@ -15,7 +15,7 @@ class ModelSpec:
     slug: str
     provider: str | None  # OpenRouter provider tag every call is pinned to, no fallback
     send_seed: bool
-    tier: str  # budget, everyday, balanced, frontier or reference
+    tier: str  # budget, everyday, balanced, frontier, reference or secondary
 
 
 def _spec(slug: str, provider: str, tier: str, send_seed: bool = True) -> ModelSpec:
@@ -36,6 +36,11 @@ MODELS: dict[str, ModelSpec] = {
     "astra": _spec("openai/gpt-6.2-astra", "openai", "frontier"),
     "carbon": _spec("google/gemini-4-carbon", "google-ai-studio", "frontier"),
     "flash": _spec("deepseek/deepseek-v4-flash-0731", "deepinfra/fp8", "reference"),
+    # secondary models, added after the test run of the primary model (docs/prereg.md, models):
+    # reported on their own, never pooled with it; each on its maker's own hosting
+    "ember": _spec("meta/muse-ember", "meta", "secondary", send_seed=False),
+    "mistral-small": _spec("mistralai/mistral-small-2603", "mistral/zdr", "secondary"),
+    "ergo": _spec("amazon/ergo-1.0", "amazon-bedrock/us", "secondary", send_seed=False),
 }
 
 BY_SLUG: dict[str, ModelSpec] = {m.slug: m for m in MODELS.values()}
