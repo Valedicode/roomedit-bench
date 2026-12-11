@@ -9,6 +9,11 @@
 
 A cache hit returns the originally recorded text, tokens, cost and latency (``cached=True``) so
 tables rebuilt from cached runs are identical; the ledger records hits with zero new spend.
+
+``LLMClient(..., cache_only=True)`` never reaches a backend: a request that is not cached raises
+``CacheMiss``, and the cache file is opened read-only, so a replay from the cache can neither
+spend money nor change the tracked database. The OpenRouter client (and with it the API key) is
+only needed for the first request that is not cached.
 """
 
 from __future__ import annotations
@@ -142,15 +147,21 @@ class OpenRouterBackend:
         self.provider_pin = provider_pin or None
         self.retry_waits = tuple(retry_waits)
         self.sleep = sleep
-        if client is None:
+        self._api_key = api_key
+        self._client = client
+
+    @property
+    def client(self) -> Any:
+        """The SDK client, made on first use, so a run served from the cache needs no key."""
+        if self._client is None:
             from openai import OpenAI
 
-            key = api_key or os.environ.get("OPENROUTER_API_KEY")
+            key = self._api_key or os.environ.get("OPENROUTER_API_KEY")
             if not key:
                 raise RuntimeError("OPENROUTER_API_KEY is not set (see .env.example)")
-            client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=key, timeout=CALL_TIMEOUT,
-                            max_retries=0)
-        self.client = client
+            self._client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=key,
+                                  timeout=CALL_TIMEOUT, max_retries=0)
+        return self._client
 
     def pin_for(self, model: str) -> str | None:
         if self.provider_pin is not None:
@@ -283,6 +294,10 @@ def _generate(node: dict[str, Any], root: dict[str, Any], rng: random.Random) ->
 # --------------------------------------------------------------------------- client + cache
 
 
+class CacheMiss(RuntimeError):
+    """A request that is not in the cache, made by a cache-only client."""
+
+
 class LLMClient:
     """Cached, logged access to a backend. All experiment LLM calls go through ``call``.
 
@@ -291,15 +306,24 @@ class LLMClient:
     read its cached reply, so concurrency never changes what is spent or what a cell sees.
     """
 
-    def __init__(self, backend: Backend, cache_path: str | Path = DEFAULT_CACHE_PATH) -> None:
+    def __init__(
+        self, backend: Backend, cache_path: str | Path = DEFAULT_CACHE_PATH,
+        cache_only: bool = False,
+    ) -> None:
         self.backend = backend
         self.cache_path = Path(cache_path)
+        self.cache_only = cache_only
+        if cache_only:
+            if not self.cache_path.is_file():
+                raise FileNotFoundError(f"cache-only, but there is no cache at {cache_path}")
+            self.db = sqlite3.connect(f"{self.cache_path.resolve().as_uri()}?mode=ro", uri=True,
+                                      check_same_thread=False)
+            self._init_locks()
+            return
         if str(cache_path) != ":memory:":
             self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(cache_path), check_same_thread=False)
-        self._db_lock = threading.Lock()
-        self._key_locks: dict[str, threading.Lock] = {}
-        self._key_locks_guard = threading.Lock()
+        self._init_locks()
         self.db.executescript(
             """
             CREATE TABLE IF NOT EXISTS cache (
@@ -317,6 +341,11 @@ class LLMClient:
             if "provider" not in cols:
                 self.db.execute(f"ALTER TABLE {table} ADD COLUMN provider TEXT")
         self.db.commit()
+
+    def _init_locks(self) -> None:
+        self._db_lock = threading.Lock()
+        self._key_locks: dict[str, threading.Lock] = {}
+        self._key_locks_guard = threading.Lock()
         self.hits = 0
         self.misses = 0
 
@@ -344,6 +373,9 @@ class LLMClient:
                     self._log(result, model, spent=False)
                     return result
                 self.misses += 1
+                if self.cache_only:
+                    raise CacheMiss(f"{model} (seed {seed}): request {key[:12]} is not in "
+                                    f"{self.cache_path}")
             start = time.perf_counter()  # the slow network call runs outside the database lock
             comp = self.backend.complete(model, messages, schema, temperature, seed)
             latency = time.perf_counter() - start
@@ -366,7 +398,9 @@ class LLMClient:
             return self._key_locks.setdefault(key, threading.Lock())
 
     def _log(self, r: LLMResult, model: str, spent: bool) -> None:
-        """Append to the ledger. The caller holds ``_db_lock``."""
+        """Append to the ledger. The caller holds ``_db_lock``. A cache-only client keeps none."""
+        if self.cache_only:
+            return
         self.db.execute(
             "INSERT INTO calls (ts, key, model, cached, prompt_tokens, completion_tokens, cost,"
             " latency, provider) VALUES (?,?,?,?,?,?,?,?,?)",
