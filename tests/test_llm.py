@@ -8,6 +8,7 @@ import pytest
 
 from c5.llm import (
     CALL_TIMEOUT,
+    CacheMiss,
     Completion,
     FakeModel,
     LLMClient,
@@ -285,10 +286,47 @@ def test_a_cache_made_before_the_provider_column_still_opens(tmp_path, schema):
     assert r.text == "old" and r.cached and r.provider is None
 
 
-def test_openrouter_requires_key(monkeypatch):
+def test_openrouter_requires_key_only_when_it_calls(monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    backend = OpenRouterBackend(provider_pin="deepinfra/fp8")  # no key needed to build it
+    assert backend.pin_for("some/model") == "deepinfra/fp8"
     with pytest.raises(RuntimeError):
-        OpenRouterBackend()
+        _ = backend.client
+
+
+class NoCalls:
+    def pin_for(self, model):
+        return None
+
+    def complete(self, *a, **kw):
+        raise AssertionError("a cache-only client must never reach the backend")
+
+
+def test_cache_only_serves_hits_and_leaves_the_cache_unchanged(tmp_path, schema):
+    path = tmp_path / "cache.sqlite"
+    writer = LLMClient(FakeModel(), path)
+    first = writer.call("m", MSGS, schema, None, 1)
+    writer.db.close()
+    before = path.read_bytes()
+    replay = LLMClient(NoCalls(), path, cache_only=True)
+    again = replay.call("m", MSGS, schema, None, 1)
+    assert again.cached and again.text == first.text
+    assert replay.totals()["calls"] == 1  # only the original call is in the ledger
+    replay.db.close()
+    assert path.read_bytes() == before
+
+
+def test_cache_only_stops_at_a_miss(tmp_path, schema):
+    path = tmp_path / "cache.sqlite"
+    LLMClient(FakeModel(), path).call("m", MSGS, schema, None, 1)
+    replay = LLMClient(NoCalls(), path, cache_only=True)
+    with pytest.raises(CacheMiss):
+        replay.call("m", MSGS, schema, None, 2)  # another seed was never called
+
+
+def test_cache_only_needs_an_existing_cache(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        LLMClient(NoCalls(), tmp_path / "missing.sqlite", cache_only=True)
 
 
 def test_openrouter_client_has_one_timeout_and_no_sdk_retries():

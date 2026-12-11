@@ -429,6 +429,9 @@ def main(argv: list[str] | None = None) -> int:
                         "'any' leaves routing to OpenRouter (default: c5/models.py)")
     p.add_argument("--workers", type=int, default=1,
                    help="cells to run at once; does not change the logs")
+    p.add_argument("--cache-only", action="store_true",
+                   help="serve every call from the cache and stop at the first one that is not "
+                        "cached; never calls a model, needs no key, leaves the cache unchanged")
     args = p.parse_args(argv)
 
     # No model may see the test split before the pre-registration is frozen.
@@ -450,9 +453,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if problems else 0
 
     if args.backend == "openrouter":
-        from dotenv import load_dotenv
+        if not args.cache_only:
+            from dotenv import load_dotenv
 
-        load_dotenv()
+            load_dotenv()
         pin = args.provider
         if pin is not None and pin.lower() in ("", "any", "none"):
             pin = "any"
@@ -460,7 +464,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         backend = FakeModel()
     cache = args.cache or args.runs_dir / "llm_cache.sqlite"
-    client = LLMClient(backend, cache)
+    client = LLMClient(backend, cache, cache_only=args.cache_only)
     tasks = load_tasks(args.tasks_dir, args.split)
     if not tasks:
         print(f"no tasks for split {args.split!r} in {args.tasks_dir}", file=sys.stderr)
