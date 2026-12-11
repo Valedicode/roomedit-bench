@@ -7,7 +7,7 @@ WORKERS ?= 16
 # The test runs whose tables and figures `make results` rebuilds.
 RESULTS_RUNS ?= test-flash test-ember test-mistral-small
 
-.PHONY: all test lint check-gold results evaluate stats figures replay-check run-pilot
+.PHONY: all test lint check-gold results evaluate stats secondary figures replay-check run-pilot
 
 # Offline: no model is called and no key is needed. Rebuilds every committed table and figure
 # from the committed logs; afterwards `git status` shows no change.
@@ -26,7 +26,8 @@ check-gold:
 results:
 	for r in $(RESULTS_RUNS); do \
 		$(UV) run python -m c5.evaluate score runs/$$r --tasks-dir tasks --out runs/$$r/scores.csv && \
-		$(UV) run python -m c5.stats runs/$$r --figures || exit 1; \
+		$(UV) run python -m c5.stats runs/$$r --figures && \
+		$(UV) run python -m c5.secondary runs/$$r || exit 1; \
 	done
 
 # One run: make evaluate stats RUN=test-flash
@@ -35,6 +36,9 @@ evaluate:
 
 stats:
 	$(UV) run python -m c5.stats runs/$(RUN)
+
+secondary:
+	$(UV) run python -m c5.secondary runs/$(RUN)
 
 figures:
 	$(UV) run python -m c5.stats runs/$(RUN) --figures
