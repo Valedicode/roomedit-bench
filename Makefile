@@ -29,6 +29,6 @@ stats:
 	$(UV) run python -m c5.stats runs/$(RUN)
 
 figures:
-	$(UV) run python -m c5.stats --figures
+	$(UV) run python -m c5.stats runs/$(RUN) --figures
 
 all: test check-gold run-pilot evaluate stats figures

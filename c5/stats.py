@@ -13,7 +13,9 @@ A turn succeeds when every goal is met, the scene is physically valid and every 
 constraint is kept. A dialogue succeeds in one seed when all its turns do. An incomplete or
 unpaired run is refused, never analysed in part.
 
-``python -m c5.stats runs/<run> [--tasks-dir tasks] [--out runs/<run>/stats.csv]``
+``python -m c5.stats runs/<run> [--tasks-dir tasks] [--out runs/<run>/stats.csv] [--figures]``
+
+``--figures`` also draws the figures of ``c5.figures`` into ``runs/<run>/figures/``.
 """
 
 from __future__ import annotations
@@ -397,6 +399,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tasks-dir", type=Path, default=Path("tasks"))
     p.add_argument("--out", type=Path, default=None,
                    help="CSV of every quantity (default: <run_dir>/stats.csv)")
+    p.add_argument("--figures", action="store_true",
+                   help="also draw the figures into <run_dir>/figures/")
     args = p.parse_args(argv)
     scores = args.run_dir / "scores.csv"
     if not scores.exists():
@@ -417,6 +421,14 @@ def main(argv: list[str] | None = None) -> int:
         model_rows = analyse(run, info)
         rows += model_rows
         print(report(run, model_rows))
+        if args.figures:
+            from c5.figures import write_figures
+
+            fig_dir = args.run_dir / "figures"
+            if len(runs) > 1:
+                fig_dir = fig_dir / run.model.replace("/", "_")
+            pngs = write_figures(run, model_rows, info, score_rows, fig_dir)
+            print(f"{len(pngs)} figures written to {fig_dir}")
     out = args.out or args.run_dir / "stats.csv"
     write_rows(rows, out)
     print(f"{len(rows)} rows written to {out}")
