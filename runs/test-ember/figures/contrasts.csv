@@ -1,0 +1,9 @@
+analysis,contrast,estimate,ci_low,ci_high,n_dialogues,note
+confirmatory,H1: B0 - A,0.0983,-0.0183,0.2321,78,
+confirmatory,H2: A+C - A,0.1496,0.0921,0.2154,78,
+confirmatory,H2: B - B0,0.0855,0.0489,0.1316,78,
+confirmatory,H3: (A+C - A) - (B - B0),0.0641,0.0041,0.1250,78,
+sensitivity,H1: B0 - A,0.1171,-0.0000,0.2521,74,without the 4 hindsight dialogue(s) in this run
+sensitivity,H2: A+C - A,0.1577,0.0984,0.2222,74,without the 4 hindsight dialogue(s) in this run
+sensitivity,H2: B - B0,0.0901,0.0509,0.1385,74,without the 4 hindsight dialogue(s) in this run
+sensitivity,H3: (A+C - A) - (B - B0),0.0676,0.0043,0.1292,74,without the 4 hindsight dialogue(s) in this run
