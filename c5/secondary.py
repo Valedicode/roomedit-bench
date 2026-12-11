@@ -165,11 +165,12 @@ def condition_metrics(rows: Sequence[Mapping[str, str]],
 
 def run_metrics(rows: Iterable[Mapping[str, str]],
                 logs: Mapping[tuple[str, int, str, int], LogTurn]) -> dict[str, list[Metric]]:
-    """Condition -> metrics, in the order of ``CONDITIONS``."""
+    """Condition -> metrics: the four of the design in their order, then any other (A+S)."""
     by_cond: dict[str, list[Mapping[str, str]]] = defaultdict(list)
     for r in rows:
         by_cond[r["condition"]].append(r)
-    return {c: condition_metrics(by_cond[c], logs) for c in CONDITIONS if c in by_cond}
+    order = [c for c in CONDITIONS if c in by_cond] + sorted(set(by_cond) - set(CONDITIONS))
+    return {c: condition_metrics(by_cond[c], logs) for c in order}
 
 
 def write_csv(model: str, metrics: Mapping[str, list[Metric]], path: Path) -> None:
