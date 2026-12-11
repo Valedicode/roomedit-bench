@@ -1,0 +1,13 @@
+component,condition,share,n_turns
+goals met,A,0.3507,1209
+goals met,A+C,0.4483,1209
+goals met,B0,0.5401,1209
+goals met,B,0.5484,1209
+physically valid,A,0.1977,1209
+physically valid,A+C,0.2936,1209
+physically valid,B0,1.0000,1209
+physically valid,B,1.0000,1209
+standing kept,A,0.8992,615
+standing kept,A+C,0.7960,642
+standing kept,B0,0.8682,660
+standing kept,B,0.8854,672
