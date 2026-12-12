@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogueEntry, Room as RoomSpec, Task, TurnLog } from "@/types/generated";
-import { api, CONDITIONS, CONDITION_NAME, type CellSummary, type Condition, type Health, type RunSummary, type ScoreRow, type TaskSummary } from "./api";
+import { api, CONDITIONS, CONDITION_NAME, STATIC, type CellSummary, type Condition, type Health, type RunSummary, type ScoreRow, type TaskSummary } from "./api";
 import { Room, type Registry } from "./Room";
 import { Icon, Seg, Spinner } from "./bits";
 import { CellHeader, CompareMatrix, DialoguePanel, InspectorPanel, Timeline, type Ctx, type UI } from "./panels";
@@ -65,12 +65,13 @@ export default function Lab() {
       setCatalogue(cat);
       if (q.get("sandbox") === "1") setSandbox(true);
       setUI((p) => ({
-        ...p, mode: q.get("mode") === "live" ? "live" : p.mode, layout: q.get("layout") === "compare" ? "compare" : p.layout,
+        ...p, mode: q.get("mode") === "live" && !STATIC ? "live" : p.mode, layout: q.get("layout") === "compare" ? "compare" : p.layout,
         cond: cond && CONDITIONS.includes(cond) ? cond : p.cond, turn: Number(q.get("turn")) || 0,
       }));
       if (q.get("seed")) setSeed(Number(q.get("seed")));
       setHealth(h); setTasks(ts); setRuns(rs);
-      const run = rs.find((r) => r.run_id === q.get("run")) ?? rs.find((r) => r.run_id === "pilot-3") ?? rs[rs.length - 1];
+      const run = rs.find((r) => r.run_id === q.get("run")) ?? rs.find((r) => r.run_id === "test-flash")
+        ?? rs.find((r) => r.run_id === "pilot-3") ?? rs[rs.length - 1];
       setRunId(run?.run_id ?? null);
       const want = ts.find((x) => x.dialogue_id === q.get("dialogue"));
       if (want) setDialogueId(want.dialogue_id);
@@ -245,7 +246,7 @@ export default function Lab() {
           </select>
         </label>
         )}
-        <Seg label="Mode" value={ui.mode} options={[["replay", "Replay"], ["live", "Live"]]} onChange={(v) => set({ mode: v, turn: 0, att: null, playing: false })} />
+        {!STATIC && <Seg label="Mode" value={ui.mode} options={[["replay", "Replay"], ["live", "Live"]]} onChange={(v) => set({ mode: v, turn: 0, att: null, playing: false })} />}
         {ui.mode === "replay" ? (
           <>
             <label className="field">

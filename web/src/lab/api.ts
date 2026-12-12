@@ -1,5 +1,8 @@
 // Client for the demo API (c5/api.py). The response shapes below mirror its models; the
 // scene types come from the generated schema.
+//
+// A static build (NEXT_PUBLIC_C5_STATIC=1) reads the same responses from JSON files that
+// c5/export_static.py wrote under public/data, and has no live mode.
 import type { CatalogueEntry, Room, Scene, Task, TurnLog } from "@/types/generated";
 
 export type Condition = "A" | "A+C" | "B0" | "B";
@@ -39,10 +42,25 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return r.json() as Promise<T>;
 }
 
+export const STATIC = process.env.NEXT_PUBLIC_C5_STATIC === "1";
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+// c5/export_static.py: file_name
+const fileName = (name: string) => name.replace(/\+/g, "_plus_");
+
+async function data<T>(path: string): Promise<T> {
+  const r = await fetch(`${BASE}/data/${path}.json`);
+  if (!r.ok) throw new Error(`Not in this static demo (${path}).`);
+  return r.json() as Promise<T>;
+}
+
+function noLive(): never {
+  throw new Error("Live mode needs the Python API; this static demo only replays recorded runs.");
+}
+
 const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const q = encodeURIComponent;
 
-export const api = {
+const serverApi = {
   health: () => call<Health>("/api/health"),
   tasks: () => call<TaskSummary[]>("/api/tasks"),
   task: (id: string) => call<Task>(`/api/tasks/${q(id)}`),
@@ -55,3 +73,18 @@ export const api = {
   startLive: (start: LiveStart) => call<LiveState>("/api/live", post(start)),
   liveTurn: (sid: string, text: string) => call<TurnLog>(`/api/live/${q(sid)}/turns`, post({ text })),
 };
+
+const staticApi: typeof serverApi = {
+  health: () => data<Health>("health"),
+  tasks: () => data<TaskSummary[]>("tasks"),
+  task: (id: string) => data<Task>(`tasks/${q(id)}`),
+  runs: () => data<RunSummary[]>("runs"),
+  cells: (run: string) => data<CellSummary[]>(`runs/${q(run)}/cells`),
+  cell: (run: string, cell: string) => data<TurnLog[]>(`runs/${q(run)}/cells/${q(fileName(cell))}`),
+  scores: (run: string, dialogue: string) => data<ScoreRow[]>(`runs/${q(run)}/scores/${q(dialogue)}`),
+  catalogue: () => data<CatalogueEntry[]>("catalogue"),
+  startLive: () => noLive(),
+  liveTurn: () => noLive(),
+};
+
+export const api = STATIC ? staticApi : serverApi;
