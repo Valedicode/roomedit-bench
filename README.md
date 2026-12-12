@@ -2,31 +2,106 @@
 
 A 2×2 experiment on multi-turn language editing of 3D rooms.
 
-|                         | Checker feedback off | Checker feedback on (≤ 2 retries) |
-|-------------------------|----------------------|-----------------------------------|
-| **Direct pose patch**   | `A`                  | `A+C`                             |
-| **Typed action + solver** | `B0`               | `B`                               |
+|                           | Checker feedback off | Checker feedback on (≤ 2 retries) |
+|---------------------------|----------------------|-----------------------------------|
+| **Direct pose patch**     | `A`                  | `A+C`                             |
+| **Typed action + solver** | `B0`                 | `B`                               |
 
-The model edits a room over a dialogue of turns (simple edits, references, corrections, undo).
-Everything is scored against hidden constraint sets by an independent evaluator. All logic runs
-on 2D oriented boxes on the floor plane; the web viewer is display only.
+A model edits a room over a dialogue of turns (simple edits, references, corrections, undo).
+Every turn is scored against hidden constraint sets by an independent evaluator. All logic runs
+on 2D oriented boxes on the floor plane; the web viewer is display only. An exploratory fifth
+condition, `A+S`, is the direct pose patch with physical snapping and no checker.
+
+**Demo:** <https://valedicode.github.io/roomedit-bench/> replays every recorded test run in
+the browser, all conditions side by side. No model is called there.
+
+The hypotheses, metrics and analysis are pre-registered in [`docs/prereg.md`](docs/prereg.md),
+frozen at tag `v-freeze`.
+
+## Reproducing the results
+
+Every table and figure is rebuilt from the committed logs, offline: no model is called and no
+API key is needed.
+
+```bash
+make all
+git status   # shows no change: the rebuild matches what is committed
+```
+
+`make all` runs the tests and lint, checks that every gold constraint set is satisfiable, scores
+each test run, runs the pre-registered statistics, the secondary metrics, the exploratory
+robustness checks and the repair control, and draws the figures, storyboards and the human-check
+sheet.
+
+To check that the logs themselves follow from the call cache and the current code, replay a run
+(slow, about 1.5 hours a run):
+
+```bash
+make replay-check RUN=test-flash
+```
+
+### Where the outputs are
+
+| Path | What |
+|------|------|
+| `runs/<run>/scores.csv` | per-turn scores from the evaluator |
+| `runs/<run>/stats.csv` | pre-registered analysis (success per condition, H1–H3 contrasts) |
+| `runs/<run>/secondary.csv`, `.tex` | secondary metrics per condition |
+| `runs/<run>/explore.csv` | exploratory robustness checks |
+| `runs/<run>/figures/` | success, contrasts, per-turn, turn types, components, storyboard, gallery |
+| `runs/test-flash-repair/control.csv` | the `A+S` repair control against the main run |
+| `runs/compare/` | the cross-model figure and the LaTeX tables |
+| `runs/test-flash/human_check/` | the blind rating sheet of the human check |
+
+### Runs
+
+| Run | Model | Split | Seeds | Conditions |
+|-----|-------|-------|-------|------------|
+| `test-flash` | DeepSeek V4 Flash (primary) | test | 3 | A, A+C, B0, B |
+| `test-ember` | Muse Ember | test | 3 | A, A+C, B0, B |
+| `test-mistral-small` | Mistral Small | test | 3 | A, A+C, B0, B |
+| `test-flash-repair` | DeepSeek V4 Flash | test | 3 | A+S |
+| `pilot`, `pilot-2`, `pilot-3`, `pilot-ember`, `pilot-mistral-small`, `mini-hard` | | dev / test | 1–2 | A, A+C, B0, B |
+
+The pilot runs were used to develop the prompts and the runner before the freeze; they are kept
+for the record and are not part of the analysis.
 
 ## Repository layout
 
 ```
-c5/                 Python core
-  scene.py            Pydantic v2 schemas (Room, Box, Scene, TypedAction, PosePatch, ...)
-  export_schema.py    JSON Schema + TypeScript type export for the viewer
-  geometry.py         oriented-box SAT, bounds, walkable grid + BFS
-  llm.py              the only place LLM calls happen (OpenRouter, SQLite cache, cost ledger)
-  run.py              resumable runner (model x condition x seed x dialogue)
-  checker.py solver.py executor.py agents.py evaluate.py stats.py api.py   (stubs, in progress)
-tests/              pytest + hypothesis; tests/fixtures/ holds a tiny hand-made task
-tasks/              rooms, dialogues, gold (tracked on purpose; frozen at tag v-freeze)
-runs/               cached model calls and JSONL run logs (tracked on purpose)
-docs/               source-of-truth docs (relations, prereg, demo)
-web/                Next.js + TypeScript viewer (pnpm)
+c5/                   Python core
+  scene.py              Pydantic v2 schemas (Room, Box, Scene, TypedAction, PosePatch, ...)
+  geometry.py           2D oriented-box geometry: overlap, bounds, walkable grid
+  agents.py             condition prompts: the only place prompt wording lives
+  llm.py                the only place model calls happen (OpenRouter, SQLite cache, cost ledger)
+  models.py             model slugs, provider pins and request settings
+  executor.py           apply one model output to the scene history
+  solver.py             typed arm: turn a TypedAction into a concrete scene
+  checker.py            physical validity, declared intent and monotonicity feedback
+  repair.py             physical snapping for the exploratory A+S condition
+  run.py                resumable runner (model x condition x seed x dialogue)
+  replay_check.py       check that a run's logs follow from the cache and the code
+  evaluate.py           evaluator: gold checks and per-turn scores (the only reader of gold)
+  stats.py              pre-registered analysis (room-clustered bootstrap)
+  secondary.py          secondary metrics
+  explore.py            exploratory robustness checks
+  control.py            A+S repair control
+  figures.py            figures of one run
+  compare.py            cross-model figure and LaTeX tables
+  render.py             top-down scene drawings, storyboards, failure galleries
+  human_check.py        blind human check of the evaluator: sheet and agreement
+  api.py                HTTP API of the web demo (replay and live sessions)
+  export_schema.py      JSON Schema and TypeScript types for the web viewer
+  export_static.py      replay data as static JSON for the GitHub Pages demo
+tests/                pytest + hypothesis
+tasks/                rooms, dialogues and gold (frozen at tag v-freeze)
+runs/                 cached model calls, JSONL run logs and every derived table and figure
+docs/                 relations, conventions, gold format, pre-registration
+tools/                task generation (tools/taskgen) and the typed-arm oracle
+web/                  Next.js + TypeScript + react-three-fiber viewer (pnpm)
 ```
+
+`tasks/` and `runs/` are tracked on purpose: they are the data the results are built from.
 
 ## Setup
 
@@ -46,14 +121,13 @@ uv sync
 cd web && pnpm i
 ```
 
-On Windows PowerShell use `$env:CONDA_PREFIX` in step 2.
-
-Skip the two `conda env config` variables if you would rather let `uv sync` create `.venv`.
+On Windows PowerShell use `$env:CONDA_PREFIX` in step 2. Skip the two `conda env config`
+variables if you would rather let `uv sync` create `.venv`.
 
 ### API key
 
-Only needed for real model calls (`--backend openrouter`). Tests and the default runner use the
-offline fake model.
+Only needed for new model calls (`--backend openrouter`, live demo sessions). Reproducing the
+results, the tests and the replay demo need none.
 
 ```bash
 cp .env.example .env     # then set OPENROUTER_API_KEY
@@ -61,42 +135,54 @@ cp .env.example .env     # then set OPENROUTER_API_KEY
 
 `.env` files are gitignored. Never put a key in a tracked file.
 
-## Everyday commands
+## Commands
 
 Run from the repo root inside the conda env.
 
 | Task | Command |
 |------|---------|
-| Tests | `uv run pytest -q` (or `make test`) |
-| Lint | `uv run ruff check` (or `make lint`) |
-| Pilot run (offline fake model) | `uv run python -m c5.run --split dev --models flash --seeds 1` |
-| Pilot run, real model | add `--backend openrouter` |
-| Re-export schema + TS types | `uv run python -m c5.export_schema` |
-| API | `uv run uvicorn c5.api:app --reload` |
-
-`make all` chains test, pilot, evaluate, stats and figures. Until `evaluate.py` and `stats.py` are
-implemented, those three steps are silent no-ops.
+| Everything, offline | `make all` |
+| Tests | `make test` (`uv run pytest -q`) |
+| Lint | `make lint` (`uv run ruff check`) |
+| Score and analyse one run | `make evaluate stats RUN=test-flash` |
+| Pilot run, offline fake model | `uv run python -m c5.run --split dev --models flash --seeds 1` |
+| Pilot run, real model | `make run-pilot RUN=<new-run-id>` (cached calls cost nothing) |
+| Re-export schema and TS types | `uv run python -m c5.export_schema` |
+| Demo API | `uv run uvicorn c5.api:app --reload` |
+| Static demo data | `make static-demo` |
 
 Web, from `web/`:
 
 | Task | Command |
 |------|---------|
-| Dev server | `pnpm dev` |
+| Dev server (with the API running) | `pnpm dev` |
 | Lint | `pnpm lint` |
 | Typecheck | `node node_modules/typescript/bin/tsc --noEmit` |
-| Build | `pnpm build` |
+| Static build | `NEXT_PUBLIC_C5_STATIC=1 NEXT_PUBLIC_BASE_PATH=/roomedit-bench pnpm build` |
 
-### Before every commit
+CI runs the core and web checks on every pull request; the Pages workflow redeploys the demo on
+every push to `develop`.
 
-Run only the side you touched.
+### Human check
 
-- Core: `uv run pytest -q` and `uv run ruff check`
-- Web: the typecheck and `pnpm lint` above
+`make human-check` writes a blind rating sheet of 30 sampled turns. A rater fills a copy of
+`answers_blank.csv` from `sheet.pdf` alone; then
+
+```bash
+uv run python -m c5.human_check score runs/test-flash <answers.csv> [<answers.csv> ...]
+```
+
+reports agreement and Cohen's kappa with the evaluator and between raters.
 
 ## How a run works
 
 `c5.run` writes `runs/<run-id>/manifest.json` (config and git SHA) and one JSONL file per
 model x condition x seed x dialogue. Re-running the same command resumes where it stopped, and
-changing the config under an existing `--run-id` is refused. LLM calls are cached in
-`runs/llm_cache.sqlite`, so re-runs cost nothing. The prompt, executor and checker are
-stand-ins (marked in `run.py`) until those modules land.
+changing the config under an existing `--run-id` is refused. Model calls are cached in
+`runs/llm_cache.sqlite` (key: model, messages, schema, temperature, seed and provider), so a
+re-run costs nothing.
+
+## License
+
+Code: MIT, see [`LICENSE`](LICENSE). Task set and recorded runs (`tasks/`, `runs/`):
+CC BY 4.0, see [`LICENSE-DATA`](LICENSE-DATA).
