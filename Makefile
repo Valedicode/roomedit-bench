@@ -9,12 +9,14 @@ RESULTS_RUNS ?= test-flash test-ember test-mistral-small
 # The exploratory repair control (A+S) and the main run it is compared with.
 REPAIR_RUN ?= test-flash-repair
 REPAIR_MAIN ?= test-flash
+# The run the human check samples its turns from.
+HUMAN_RUN ?= test-flash
 
-.PHONY: all test lint check-gold results evaluate stats secondary explore repair-control compare render figures replay-check run-pilot
+.PHONY: all test lint check-gold results evaluate stats secondary explore repair-control compare render human-check figures replay-check run-pilot
 
 # Offline: no model is called and no key is needed. Rebuilds every committed table and figure
 # from the committed logs; afterwards `git status` shows no change.
-all: test lint check-gold results explore repair-control compare render
+all: test lint check-gold results explore repair-control compare render human-check
 
 test:
 	$(UV) run pytest -q
@@ -61,6 +63,11 @@ render:
 	for r in $(RESULTS_RUNS); do \
 		$(UV) run python -m c5.render runs/$$r --tasks-dir tasks || exit 1; \
 	done
+
+# Blind rating sheet of the human check (c5/human_check.py). After rating:
+#   uv run python -m c5.human_check score runs/$(HUMAN_RUN) <answers.csv> ...
+human-check:
+	$(UV) run python -m c5.human_check build runs/$(HUMAN_RUN) --tasks-dir tasks
 
 secondary:
 	$(UV) run python -m c5.secondary runs/$(RUN)
