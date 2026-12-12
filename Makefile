@@ -6,12 +6,15 @@ MODELS ?= flash
 WORKERS ?= 16
 # The test runs whose tables and figures `make results` rebuilds.
 RESULTS_RUNS ?= test-flash test-ember test-mistral-small
+# The exploratory repair control (A+S) and the main run it is compared with.
+REPAIR_RUN ?= test-flash-repair
+REPAIR_MAIN ?= test-flash
 
-.PHONY: all test lint check-gold results evaluate stats secondary explore figures replay-check run-pilot
+.PHONY: all test lint check-gold results evaluate stats secondary explore repair-control figures replay-check run-pilot
 
 # Offline: no model is called and no key is needed. Rebuilds every committed table and figure
 # from the committed logs; afterwards `git status` shows no change.
-all: test lint check-gold results explore
+all: test lint check-gold results explore repair-control
 
 test:
 	$(UV) run pytest -q
@@ -42,6 +45,12 @@ explore:
 	for r in $(RESULTS_RUNS); do \
 		$(UV) run python -m c5.explore runs/$$r --tasks-dir tasks || exit 1; \
 	done
+
+# Exploratory repair control (c5/repair.py, c5/control.py), after results
+repair-control:
+	$(UV) run python -m c5.evaluate score runs/$(REPAIR_RUN) --tasks-dir tasks --out runs/$(REPAIR_RUN)/scores.csv
+	$(UV) run python -m c5.secondary runs/$(REPAIR_RUN)
+	$(UV) run python -m c5.control runs/$(REPAIR_RUN) --main runs/$(REPAIR_MAIN) --tasks-dir tasks
 
 secondary:
 	$(UV) run python -m c5.secondary runs/$(RUN)

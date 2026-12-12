@@ -37,7 +37,8 @@ from c5.llm import Messages
 from c5.scene import Box, CatalogueEntry, FeedbackRecord, Room, Scene
 
 CONDITIONS = ("A", "A+C", "B0", "B")
-ARM = {"A": "direct", "A+C": "direct", "B0": "typed", "B": "typed"}
+# A+S (exploratory, c5/repair.py) is asked exactly as A; only the executor differs.
+ARM = {"A": "direct", "A+C": "direct", "B0": "typed", "B": "typed", "A+S": "direct"}
 
 # ------------------------------------------------------------------ wording
 
