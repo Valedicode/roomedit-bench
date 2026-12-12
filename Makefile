@@ -12,7 +12,7 @@ REPAIR_MAIN ?= test-flash
 # The run the human check samples its turns from.
 HUMAN_RUN ?= test-flash
 
-.PHONY: all test lint check-gold results evaluate stats secondary explore repair-control compare render human-check figures replay-check run-pilot
+.PHONY: all test lint check-gold results evaluate stats secondary explore repair-control compare render human-check static-demo figures replay-check run-pilot
 
 # Offline: no model is called and no key is needed. Rebuilds every committed table and figure
 # from the committed logs; afterwards `git status` shows no change.
@@ -68,6 +68,11 @@ render:
 #   uv run python -m c5.human_check score runs/$(HUMAN_RUN) <answers.csv> ...
 human-check:
 	$(UV) run python -m c5.human_check build runs/$(HUMAN_RUN) --tasks-dir tasks
+
+# Replay data for the static demo (web/public/data, gitignored); then, in web/:
+#   NEXT_PUBLIC_C5_STATIC=1 NEXT_PUBLIC_BASE_PATH=/roomedit-bench pnpm build
+static-demo:
+	$(UV) run python -m c5.export_static --runs $(RESULTS_RUNS)
 
 secondary:
 	$(UV) run python -m c5.secondary runs/$(RUN)
