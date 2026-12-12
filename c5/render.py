@@ -49,30 +49,39 @@ def _moved(before: Scene | None, after: Scene) -> set[str]:
 
 
 def draw_scene(ax, room: Room, scene: Scene, before: Scene | None = None,
-               labels: bool = False) -> ev.Physical:
+               labels: bool = False, blind: bool = False) -> ev.Physical:
     """Draw the room and ``scene`` on ``ax``; returns the scene's physical problems.
 
     Objects in a collision or out of bounds are red and hatched; a blocked door is red. Moved
     or added objects (against ``before``) have a dark outline, and their old pose is dashed.
     ``labels`` names the moved objects and those with a problem.
+
+    ``blind`` (for human raters): no problem is highlighted, every object is named, and the
+    walls' compass names and a 1 m scale bar are drawn.
     """
     phys = ev.physical(room, scene)
-    bad = {i for pair in phys.collisions for i in pair} | set(phys.out_of_bounds)
+    bad = set() if blind else ({i for pair in phys.collisions for i in pair}
+                               | set(phys.out_of_bounds))
     moved = _moved(before, scene)
     ax.add_patch(Rectangle((0, 0), room.width, room.depth, facecolor="white",
                            edgecolor=fg.INK, linewidth=1.2))
     for door in room.doors:
         _door(ax, room, door.wall, door.offset, door.width,
-              FAIL if door.id in phys.blocked_doors else fg.INK_2)
+              FAIL if door.id in phys.blocked_doors and not blind else fg.INK_2)
     if before is not None:
         old = {o.id: o for o in before.objects}
         for oid in sorted(moved & set(old)):  # sorted: the PDF records drawing order
             ax.add_patch(Polygon(ev.corners(old[oid]), closed=True, fill=False,
                                  edgecolor=fg.INK_2, linewidth=0.7, linestyle=(0, (2, 2))))
     for o in scene.objects:
-        _box(ax, o, o.id in bad, o.id in moved, labels and (o.id in bad or o.id in moved))
-    ax.set_xlim(-0.15, room.width + 0.15)
-    ax.set_ylim(room.depth + 0.15, -0.15)  # north (z = 0) at the top
+        _box(ax, o, o.id in bad, o.id in moved,
+             blind or (labels and (o.id in bad or o.id in moved)))
+    pad = 0.15
+    if blind:
+        pad = 0.45
+        _compass_and_scale(ax, room)
+    ax.set_xlim(-pad, room.width + pad)
+    ax.set_ylim(room.depth + pad + 0.15 * blind, -pad)  # north (z = 0) at the top
     ax.set_aspect("equal")
     ax.axis("off")
     return phys
@@ -90,6 +99,19 @@ def _box(ax, b: Box, bad: bool, moved: bool, label: bool) -> None:
     if label:
         ax.text(b.x, b.z, b.id.replace("_", " "), ha="center", va="center", fontsize=5.5,
                 color=fg.INK, fontweight="bold")
+
+
+def _compass_and_scale(ax, room: Room) -> None:
+    w, d = room.width, room.depth
+    for text, x, z in (("N", w / 2, -0.2), ("S", w / 2, d + 0.2), ("W", -0.25, d / 2),
+                       ("E", w + 0.25, d / 2)):
+        ax.text(x, z, text, ha="center", va="center", fontsize=7, color=fg.INK_2,
+                fontweight="bold")
+    z = d + 0.45
+    ax.plot([0, 1], [z, z], color=fg.INK, linewidth=1.5, solid_capstyle="butt")
+    for x in (0, 1):
+        ax.plot([x, x], [z - 0.06, z + 0.06], color=fg.INK, linewidth=1.2)
+    ax.text(1.08, z, "1 m", ha="left", va="center", fontsize=6.5, color=fg.INK)
 
 
 def _door(ax, room: Room, wall: str, offset: float, width: float, colour: str) -> None:
