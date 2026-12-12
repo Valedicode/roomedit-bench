@@ -210,7 +210,7 @@ def write_tex(metrics: Mapping[str, list[Metric]], path: Path) -> None:
         lines.append(" & ".join(
             [m.label, *(_cell(m.name, metrics[c][i].value) for c in conds)]) + " \\\\")
     lines += ["\\bottomrule", "\\end{tabular}", ""]
-    path.write_text("\n".join(lines), "utf-8")
+    path.write_text("\n".join(lines), "utf-8", newline="\n")
 
 
 def main(argv: list[str] | None = None) -> int:
