@@ -10,11 +10,11 @@ RESULTS_RUNS ?= test-flash test-ember test-mistral-small
 REPAIR_RUN ?= test-flash-repair
 REPAIR_MAIN ?= test-flash
 
-.PHONY: all test lint check-gold results evaluate stats secondary repair-control figures replay-check run-pilot
+.PHONY: all test lint check-gold results evaluate stats secondary explore repair-control figures replay-check run-pilot
 
 # Offline: no model is called and no key is needed. Rebuilds every committed table and figure
 # from the committed logs; afterwards `git status` shows no change.
-all: test lint check-gold results repair-control
+all: test lint check-gold results explore repair-control
 
 test:
 	$(UV) run pytest -q
@@ -39,6 +39,12 @@ evaluate:
 
 stats:
 	$(UV) run python -m c5.stats runs/$(RUN)
+
+# Exploratory robustness checks (c5/explore.py), after results
+explore:
+	for r in $(RESULTS_RUNS); do \
+		$(UV) run python -m c5.explore runs/$$r --tasks-dir tasks || exit 1; \
+	done
 
 # Exploratory repair control (c5/repair.py, c5/control.py), after results
 repair-control:

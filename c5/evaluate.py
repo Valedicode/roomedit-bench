@@ -346,13 +346,15 @@ class Physical:
         return not (self.collisions or self.out_of_bounds or self.blocked_doors)
 
 
-def collisions(scene: Scene) -> list[tuple[str, str]]:
+def collisions(scene: Scene, tolerance: float = COLLISION_M) -> list[tuple[str, str]]:
+    """Pairs interpenetrating by more than ``tolerance`` (relations.md: 0.02 m; other values
+    only for the exploratory sweep in ``c5.explore``)."""
     objs = scene.objects
     return [
         (a.id, b.id)
         for i, a in enumerate(objs)
         for b in objs[i + 1:]
-        if penetration(a, b) > COLLISION_M + EPS
+        if penetration(a, b) > tolerance + EPS
     ]
 
 
