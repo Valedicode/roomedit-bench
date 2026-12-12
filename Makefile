@@ -10,11 +10,11 @@ RESULTS_RUNS ?= test-flash test-ember test-mistral-small
 REPAIR_RUN ?= test-flash-repair
 REPAIR_MAIN ?= test-flash
 
-.PHONY: all test lint check-gold results evaluate stats secondary explore repair-control compare figures replay-check run-pilot
+.PHONY: all test lint check-gold results evaluate stats secondary explore repair-control compare render figures replay-check run-pilot
 
 # Offline: no model is called and no key is needed. Rebuilds every committed table and figure
 # from the committed logs; afterwards `git status` shows no change.
-all: test lint check-gold results explore repair-control compare
+all: test lint check-gold results explore repair-control compare render
 
 test:
 	$(UV) run pytest -q
@@ -55,6 +55,12 @@ repair-control:
 # Cross-model figure and LaTeX tables (c5/compare.py), after results and repair-control
 compare:
 	$(UV) run python -m c5.compare $(addprefix runs/,$(RESULTS_RUNS)) --control runs/$(REPAIR_RUN)
+
+# Top-down storyboard and failure gallery of every test run (c5/render.py), display only
+render:
+	for r in $(RESULTS_RUNS); do \
+		$(UV) run python -m c5.render runs/$$r --tasks-dir tasks || exit 1; \
+	done
 
 secondary:
 	$(UV) run python -m c5.secondary runs/$(RUN)

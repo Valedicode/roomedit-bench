@@ -1,0 +1,11 @@
+condition,dialogue,seed,turn,reasons,detail
+A,bedroom_large_01,1,1,goal+physical,1 of 2 goals missed; nightstand_2 × wardrobe_1 collide; nightstand_2 out of bounds
+A,bedroom_large_02,1,0,physical,chair_1 × dresser_1 collide; door_1 blocked
+A,bedroom_large_06,1,0,goal,2 of 2 goals missed
+A+C,bedroom_large_01,1,1,goal,1 of 2 goals missed
+A+C,bedroom_large_02,1,0,physical,door_1 blocked
+A+C,bedroom_large_03,1,0,goal+physical,1 of 3 goals missed; desk_1 × chair_2 collide
+B0,bedroom_large_01,1,2,goal,2 of 2 goals missed
+B0,library_05,1,2,standing,1 earlier constraint(s) broken
+B,bedroom_large_01,1,2,goal,2 of 2 goals missed
+B,library_05,1,2,standing,1 earlier constraint(s) broken
