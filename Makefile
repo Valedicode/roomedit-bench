@@ -7,11 +7,11 @@ WORKERS ?= 16
 # The test runs whose tables and figures `make results` rebuilds.
 RESULTS_RUNS ?= test-flash test-ember test-mistral-small
 
-.PHONY: all test lint check-gold results evaluate stats secondary figures replay-check run-pilot
+.PHONY: all test lint check-gold results evaluate stats secondary explore figures replay-check run-pilot
 
 # Offline: no model is called and no key is needed. Rebuilds every committed table and figure
 # from the committed logs; afterwards `git status` shows no change.
-all: test lint check-gold results
+all: test lint check-gold results explore
 
 test:
 	$(UV) run pytest -q
@@ -36,6 +36,12 @@ evaluate:
 
 stats:
 	$(UV) run python -m c5.stats runs/$(RUN)
+
+# Exploratory robustness checks (c5/explore.py), after results
+explore:
+	for r in $(RESULTS_RUNS); do \
+		$(UV) run python -m c5.explore runs/$$r --tasks-dir tasks || exit 1; \
+	done
 
 secondary:
 	$(UV) run python -m c5.secondary runs/$(RUN)
