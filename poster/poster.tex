@@ -1,0 +1,214 @@
+% C5 RoomEdit poster: A2 portrait (420 x 594 mm), CSC6203 template layout.
+% Build: make poster  (or, in poster/: latexmk -pdf poster.tex)
+% Figures and tables are read from ../runs, as `make all` writes them; nothing is copied.
+% [Bracketed orange text] marks what is still to be written.
+\documentclass{article}
+\usepackage[paperwidth=420mm,paperheight=594mm,margin=0mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[default]{sourcesanspro}
+\usepackage{raleway}
+\usepackage{xcolor,graphicx,booktabs,array,tabularx,enumitem,microtype}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit}
+\usepackage[hidelinks]{hyperref}
+\usepackage{qrcode}
+
+\graphicspath{{../runs/compare/}{../runs/test-flash/figures/}}
+
+% ------------------------------------------------------------------ settings to fill in
+\newcommand{\postertitle}{[Title]}
+\newcommand{\posterauthors}{[Names of group members]}
+\newcommand{\posterids}{[Student IDs]}
+\newcommand{\posteremail}{[Contact email]}
+\newcommand{\demourl}{https://valedicode.github.io/roomedit-bench/}
+\newcommand{\codeurl}{https://github.com/Valedicode/roomedit-bench}
+
+% ------------------------------------------------------------------ colours (template)
+\definecolor{cuhkpurple}{HTML}{7030A0}
+\definecolor{cuhkgold}{HTML}{E6A40F}
+\definecolor{cuhkorange}{HTML}{E67A0F}
+\definecolor{cuhkcream}{HTML}{F3E8AA}
+\definecolor{ink}{HTML}{0D0D0D}
+\definecolor{soft}{HTML}{7F7F7F}
+\definecolor{todo}{HTML}{E67A0F}
+
+% ------------------------------------------------------------------ type
+\newcommand{\bodysize}{\fontsize{21}{26}\selectfont}
+\newcommand{\smallsize}{\fontsize{17}{21}\selectfont}
+\newcommand{\headfont}{\fontfamily{Raleway-LF}\fontseries{b}\selectfont}
+\newcommand{\todo}[1]{{\color{todo}\itshape[#1]}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\setlist{nosep,leftmargin=1.1em,itemsep=0.25em,label={\color{cuhkpurple}\textbullet}}
+\setlength{\tabcolsep}{7pt}
+\renewcommand{\arraystretch}{1.15}
+
+% ------------------------------------------------------------------ blocks
+\newtcolorbox{block}[1]{
+  enhanced, breakable=false, colback=white, colframe=white, boxrule=0pt, arc=0pt,
+  left=0mm, right=0mm, top=4mm, bottom=2mm, before skip=0mm, after skip=7mm,
+  fonttitle=\headfont\fontsize{34}{40}\selectfont\raggedright, coltitle=cuhkpurple,
+  colbacktitle=white, title={#1}, toptitle=0mm, bottomtitle=4mm, lefttitle=0mm,
+  overlay unbroken and first={\draw[cuhkgold,line width=2.2mm]
+    ([yshift=-1mm]title.south west) -- ([yshift=-1mm]title.south east);},
+}
+\newtcolorbox{callout}{
+  colback=cuhkcream!45, colframe=cuhkcream!45, boxrule=0pt, arc=2mm,
+  left=6mm, right=6mm, top=4mm, bottom=4mm, before skip=4mm, after skip=4mm,
+}
+% a table from ../runs, at its natural size, shrunk only if wider than the column
+\newsavebox{\runbox}
+\newcommand{\runtable}[1]{{\smallsize\centering
+  \sbox{\runbox}{\input{#1}}%
+  \ifdim\wd\runbox>\linewidth \resizebox{\linewidth}{!}{\usebox{\runbox}}%
+  \else\usebox{\runbox}\fi\par}}
+\newcommand{\figtitle}[1]{{\headfont\color{ink}#1}\par\smallskip}
+
+\begin{document}
+\pagestyle{empty}
+\bodysize\color{ink}
+
+% ================================================================== header
+\noindent\begin{tikzpicture}[remember picture,overlay]
+  \fill[cuhkpurple] (current page.north west) rectangle ([yshift=-14mm]current page.north east);
+  \node[anchor=west,text=white,font=\headfont\bfseries\fontsize{24}{28}\selectfont]
+    at ([xshift=20mm,yshift=-7mm]current page.north west) {CSC6203 Large Language Models};
+  \node[anchor=east,text=white,font=\headfont\fontsize{24}{28}\selectfont]
+    at ([xshift=-20mm,yshift=-7mm]current page.north east) {LLM Course of CUHK-SZ};
+  \fill[cuhkgold] ([yshift=-80mm]current page.north west) rectangle ([yshift=-82mm]current page.north east);
+\end{tikzpicture}
+
+\vspace*{18mm}
+\hspace*{20mm}%
+\begin{minipage}[c]{100mm}
+  \IfFileExists{cuhksz-logo.png}{\includegraphics[width=\linewidth]{cuhksz-logo.png}}
+    {\fbox{\parbox[c][25mm][c]{\linewidth}{\centering\smallsize logo}}}
+\end{minipage}%
+\hspace{8mm}%
+\begin{minipage}[c]{272mm}
+  {\headfont\color{cuhkpurple}\fontsize{60}{68}\selectfont \postertitle\par}
+  \vspace{5mm}
+  {\raggedright\fontsize{24}{30}\selectfont \textbf{Authors:} \posterauthors\qquad
+   \textbf{Student IDs:} \posterids\qquad \textbf{Email:} \posteremail\par}
+\end{minipage}
+
+\vspace{12mm}
+
+% ================================================================== body: two columns
+\hspace*{20mm}%
+\begin{minipage}[t]{180mm}\vspace{0pt}
+
+\begin{block}{Introduction}
+\todo{Motivation: why multi-turn spatial editing by language is hard, and what goes wrong
+(references, corrections, undo, collisions).}
+
+\todo{Research question and the two design choices compared: output format and checker
+feedback.}
+\end{block}
+
+\begin{block}{Design}
+\centering
+{\smallsize
+\begin{tabular}{lcc}
+\toprule
+ & \textbf{Checker off} & \textbf{Checker on} (\(\le\)2 retries) \\
+\midrule
+\textbf{Direct pose patch} & A & A+C \\
+\textbf{Typed action + solver} & B0 & B \\
+\bottomrule
+\end{tabular}\par}
+\raggedright
+\begin{itemize}
+  \item 78 test dialogues in 12 rooms (403 turns) \(\times\) 3 seeds; DeepSeek V4 Flash
+        (primary), Muse Ember, Mistral Small
+  \item Hidden gold, independent evaluator; room-clustered bootstrap, 10{,}000 resamples
+  \item Pre-registered H1--H3 \todo{one line each}
+\end{itemize}
+\end{block}
+
+\begin{block}{Method}
+\centering
+\begin{tikzpicture}[
+    x=1mm, y=1mm, font=\fontsize{16}{19}\selectfont, >={Latex[length=3.5mm]}, line width=0.8mm,
+    box/.style={draw=cuhkpurple, rounded corners=2mm, align=center, inner sep=2.5mm,
+                fill=white, minimum height=17mm},
+    arm/.style={box, fill=cuhkcream!60},
+    gold/.style={box, draw=cuhkorange, dashed, minimum height=12mm},
+    note/.style={font=\fontsize{15}{18}\selectfont, text=soft},
+  ]
+  % row 1: the model's reply, in one of two formats
+  \node[box, text width=30mm] (in)  at (18, 0)   {Scene, history,\\instruction};
+  \node[box, text width=18mm] (llm) at (58, 0)   {Model};
+  \node[arm, text width=52mm] (dir) at (118, 12) {Pose patch (A, A+C)};
+  \node[arm, text width=34mm] (typ) at (109,-12) {Typed action (B0, B)};
+  \node[box, text width=18mm] (sol) at (153,-12) {Solver};
+  % row 2: applied, checked, committed
+  \node[box, text width=24mm] (exe) at (153,-42) {Executor};
+  \node[box, text width=56mm] (chk) at (98,-42)  {Checker (A+C, B)\\{\fontsize{14}{17}\selectfont physics + declared intent}};
+  \node[box, text width=22mm] (out) at (22,-42)  {Scene\(_{t+1}\)};
+  \node[gold, text width=118mm] (ev) at (90,-64) {Evaluator: hidden gold, never seen by the model};
+  \draw[->,cuhkpurple] (in) -- (llm);
+  \draw[->,cuhkpurple] (llm.east) -- ++(5,0) |- (dir.west);
+  \draw[->,cuhkpurple] (llm.east) -- ++(5,0) |- (typ.west);
+  \draw[->,cuhkpurple] (typ) -- (sol);
+  \draw[->,cuhkpurple] (sol) -- (exe);
+  \draw[->,cuhkpurple] (dir.east) -- (174,12) -- (174,-42) -- (exe.east);
+  \draw[->,cuhkpurple] (exe) -- (chk);
+  \draw[->,cuhkpurple] (chk) -- node[below,note]{pass} (out);
+  \draw[->,cuhkorange] ($(chk.north west)+(10,0)$) -- ++(0,9) -| node[pos=0.8,left,note]{fail: retry, \(\le\)2} (llm.south);
+  \draw[->,cuhkorange,dashed] (out.south) |- (ev.west);
+\end{tikzpicture}\par
+\raggedright
+\todo{What each format asks of the model; what the checker reports and why it never uses gold.}
+\end{block}
+
+\begin{block}{One dialogue, four conditions}
+\includegraphics[width=\linewidth]{storyboard.pdf}\par
+{\smallsize\todo{Caption: dialogue, what goes wrong where.}}
+\end{block}
+
+\end{minipage}%
+\hspace{20mm}%
+\begin{minipage}[t]{180mm}\vspace{0pt}
+
+\begin{block}{Results}
+\figtitle{Dialogue success per condition and model}
+\includegraphics[width=\linewidth]{models.pdf}\par
+% the same numbers as a table, if wanted: \runtable{../runs/compare/success.tex}
+\begin{callout}
+\todo{Main finding, one or two sentences.}
+\end{callout}
+\end{block}
+
+\begin{block}{Hypotheses}
+\runtable{../runs/compare/contrasts.tex}
+\todo{What H1--H3 show, and where models disagree.}
+\end{block}
+
+\begin{block}{Repair control: is it just physics?}
+\runtable{../runs/compare/control.tex}
+\todo{A+S: Direct + snapping, exploratory. What the control rules in or out.}
+\end{block}
+
+\begin{block}{Human check of the evaluator}
+\todo{30 turns rated blind; agreement and Cohen's \(\kappa\) per question, once rated.}
+\end{block}
+
+\begin{block}{Conclusion}
+\todo{Two or three take-aways and limitations.}
+
+\vspace{6mm}
+\begin{minipage}[t]{0.48\linewidth}\centering
+  \qrcode[height=42mm]{\demourl}\par\smallskip
+  {\smallsize Live replay demo}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}\centering
+  \qrcode[height=42mm]{\codeurl}\par\smallskip
+  {\smallsize Code, tasks and run logs}
+\end{minipage}
+\end{block}
+
+\end{minipage}
+
+\end{document}

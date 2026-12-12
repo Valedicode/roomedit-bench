@@ -31,3 +31,13 @@ web/public/data/
 .DS_Store
 Thumbs.db
 web/next-env.d.ts
+
+# poster: LaTeX build output; the university logo is copied in from the course template
+poster/*.aux
+poster/*.log
+poster/*.fls
+poster/*.fdb_latexmk
+poster/*.out
+poster/*.synctex.gz
+poster/poster.pdf
+poster/cuhksz-logo.png
