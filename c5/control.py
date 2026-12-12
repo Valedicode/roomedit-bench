@@ -83,11 +83,13 @@ def control_rows(rows: Sequence[Mapping[str, str]], info: Mapping[str, st.Dialog
         ds = dialogue_success(rows, rule, info)
         dialogues = sorted({d for _, d in ds})
         rooms = [info[d].room for d in dialogues]
-        for c in CONDITIONS:
-            out.append(st.Row(model, "exploratory", f"{label}dialogue success {c}",
-                              float(np.mean([ds[c, d] for d in dialogues])), n=len(dialogues),
-                              n_rooms=len(set(rooms))))
         boot = st.Bootstrap(rooms, resamples, st.BOOTSTRAP_SEED)
+        for c in CONDITIONS:
+            values = [ds[c, d] for d in dialogues]
+            low, high = st.interval(boot.means(values, rooms))
+            out.append(st.Row(model, "exploratory", f"{label}dialogue success {c}",
+                              float(np.mean(values)), low, high, n=len(dialogues),
+                              n_rooms=len(set(rooms))))
         for name, weights in CONTRASTS.items():
             values = [sum(w * ds[c, d] for c, w in weights.items()) for d in dialogues]
             low, high = st.interval(boot.means(values, rooms))
