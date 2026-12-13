@@ -1,7 +1,11 @@
 import csv
+import json
+from pathlib import Path
 
 from c5 import compare as cmp
 from c5 import stats as st
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def write_run(path, model, base, h1_low):
@@ -56,3 +60,74 @@ def test_a_control_without_its_main_run_is_refused(tmp_path, capsys):
     assert cmp.main([str(tmp_path / "one"), "--control", str(tmp_path / "rep"),
                      "--out", str(tmp_path / "out")]) == 1
     assert "no main run" in capsys.readouterr().err
+
+
+def write_extras(path, model, p=0.004):
+    rows = [st.Row(model, "exploratory", f"{prefix}: {c}", 0.1, -0.05, 0.2)
+            for prefix in ("collision > 0 cm", "collision > 10 cm", "goals only", "room level")
+            for c in st.CONTRASTS]
+    rows = [r if not r.quantity.startswith("room level") else
+            st.Row(r.model, r.analysis, r.quantity, r.estimate, r.ci_low, r.ci_high, p_value=p)
+            for r in rows]
+    st.write_rows(rows, path / "explore.csv")
+    (path / "manifest.json").write_text(json.dumps({"config": {
+        "provider": {model: "deepinfra/fp8"}, "seeds": [1, 2, 3], "temperature": None}}))
+    with (path / "scores.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["condition", "seed", "dialogue_id", "turn_type", "attempts", "cost"])
+        w.writerow(["A", 1, "bedroom_large_02", "simple", 1, 0.5])
+        w.writerow(["A", 1, "bedroom_large_02", "undo", 2, 0.25])
+        w.writerow(["A", 2, "bedroom_large_02", "simple", 1, 0.25])
+        w.writerow(["B", 1, "dining_large_02", "add", 1, 0.0])
+
+
+def test_robustness_settings_and_dataset_tables(tmp_path):
+    model = "deepseek/deepseek-v4-flash-0731"
+    write_run(tmp_path / "one", model, 0.3, 0.1)
+    write_extras(tmp_path / "one", model)
+    out = tmp_path / "out"
+    assert cmp.main([str(tmp_path / "one"), "--tasks-dir", str(ROOT / "tasks"),
+                     "--out", str(out)]) == 0
+    robust = (out / "robustness.tex").read_text("utf-8")
+    assert "\\multicolumn{5}{l}{\\textit{DeepSeek V4 Flash}}" in robust
+    assert "Confirmatory (2 cm) & +0.30 [+0.10, +0.50]" in robust
+    assert "Goals only & +0.10 [$-$0.05, +0.20]" in robust
+    assert "Room-level sign-flip $p$ & 0.004 & 0.004 & 0.004 & 0.004" in robust
+    settings = (out / "settings.tex").read_text("utf-8")
+    assert ("DeepSeek V4 Flash & \\texttt{deepseek/deepseek-v4-flash-0731} & "
+            "\\texttt{deepinfra/fp8} & 3 & provider default & yes & 5 & 1.00") in settings
+    dataset = (out / "dataset.tex").read_text("utf-8")
+    assert "simple & 1 & 0.50" in dataset and "undo & 1 & 0.50" in dataset
+    assert "add" not in dataset  # another condition: not counted twice
+    assert "dialogues & 1 & --" in dataset and "rooms & 1 & --" in dataset
+
+
+def test_runs_without_robustness_checks_get_no_robustness_table(tmp_path):
+    write_run(tmp_path / "one", "other/model", 0.3, 0.1)
+    write_extras(tmp_path / "one", "other/model")
+    (tmp_path / "one" / "explore.csv").unlink()
+    out = tmp_path / "out"
+    assert cmp.main([str(tmp_path / "one"), "--out", str(out)]) == 0
+    assert not (out / "robustness.tex").exists() and not (out / "dataset.tex").exists()
+    assert "other/model" in (out / "settings.tex").read_text("utf-8")
+
+
+def test_exploratory_table_of_sensitivity_h4_and_mcnemar(tmp_path):
+    model = "deepseek/deepseek-v4-flash-0731"
+    write_run(tmp_path / "one", model, 0.3, 0.1)
+    rows = [st.Row(model, "confirmatory", name, 0.3, 0.1, 0.5) for name in st.CONTRASTS]
+    rows += [st.Row(model, "confirmatory", h, supported=True) for h in st.HYPOTHESES]
+    rows += [st.Row(model, "sensitivity", name, 0.2, 0.05, 0.35, n=74) for name in st.CONTRASTS]
+    rows += [st.Row(model, "exploratory", q, 0.0004 if "UCR" in q else 0.14, -0.001, 0.2)
+             for q, _ in cmp.H4]
+    rows += [st.Row(model, "exploratory", c, seed=s, p_value=p)
+             for c in cmp.MCNEMAR for s, p in ((1, 0.00001), (2, 0.031), (3, 1.0))]
+    st.write_rows(rows, tmp_path / "one" / "stats.csv")
+    out = tmp_path / "out"
+    assert cmp.main([str(tmp_path / "one"), "--out", str(out)]) == 0
+    table = (out / "exploratory.tex").read_text("utf-8")
+    assert "Sensitivity (74 dialogues): H1 B0 $-$ A & +0.20 [+0.05, +0.35]" in table
+    assert "Sensitivity (74 dialogues): H3 interaction" in table
+    assert "H4: difference of the two & +0.14 [$-$0.00, +0.20]" in table
+    assert "H4: UCR(A) $-$ UCR(B0) & +0.0004 [$-$0.0010, +0.2000]" in table
+    assert "McNemar B vs. B0, $p$ per seed & $<$0.001 / 0.031 / 1.000" in table

@@ -56,7 +56,7 @@ repair-control:
 
 # Cross-model figure and LaTeX tables (c5/compare.py), after results and repair-control
 compare:
-	$(UV) run python -m c5.compare $(addprefix runs/,$(RESULTS_RUNS)) --control runs/$(REPAIR_RUN)
+	$(UV) run python -m c5.compare $(addprefix runs/,$(RESULTS_RUNS)) --control runs/$(REPAIR_RUN) --tasks-dir tasks
 
 # Top-down storyboard and failure gallery of every test run (c5/render.py), display only
 render:
