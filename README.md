@@ -7,9 +7,9 @@ a typed action that a solver places, or getting feedback from a checker before a
 committed?
 
 **Headline:** with DeepSeek V4 Flash on 78 test dialogues, direct pose patches complete 26% of
-the dialogues; typed actions raise this to 57%, checker feedback to 54%, and both together to
-67%. The gain comes from physically valid placements. Tables: `runs/compare/success.tex` and
-`runs/compare/contrasts.tex`, rebuilt by `make all`.
+the dialogues; typed actions raise this to 57% and checker feedback to 54%, so the two help
+about equally, and both together reach 67%. The gain comes from physically valid placements.
+Tables: `runs/compare/success.tex` and `runs/compare/contrasts.tex`, rebuilt by `make all`.
 
 |                           | Checker feedback off | Checker feedback on (≤ 2 retries) |
 |---------------------------|----------------------|-----------------------------------|
