@@ -238,8 +238,9 @@ def success_table(results: Sequence[ModelResult]) -> str:
 def contrasts_table(results: Sequence[ModelResult]) -> str:
     rows = [[_minus(c.replace(": ", " ")),
              *(m.contrasts[c].tex(signed=True) for m in results)] for c in CONTRASTS]
-    rows += [[f"{h} supported", *("yes" if m.supported[h] else "no" for m in results)]
-             for h in HYPOTHESES]
+    # one decision row: the hypotheses each model supports under the pre-registered rule
+    rows.append(["Supported", *(", ".join(h for h in HYPOTHESES if m.supported[h]) or "none"
+                                for m in results)])
     return _tabular(["Contrast", *(m.label for m in results)], rows,
                     "Confirmatory contrasts in dialogue success, 95% room-clustered intervals")
 

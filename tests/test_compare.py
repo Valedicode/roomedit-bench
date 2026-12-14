@@ -42,7 +42,7 @@ def test_tables_and_figure_from_two_runs_and_a_control(tmp_path):
     contrasts = (out / "contrasts.tex").read_text("utf-8")
     assert "Contrast & DeepSeek V4 Flash & other/model \\\\" in contrasts
     assert "H1 B0 $-$ A & +0.30 [+0.10, +0.50] & +0.05 [$-$0.05, +0.50]" in contrasts
-    assert "H3 supported & no & no" in contrasts and "-9" not in contrasts
+    assert "Supported & H1, H2 & H1, H2 \\\\" in contrasts and "-9" not in contrasts
     success = (out / "success.tex").read_text("utf-8")
     assert "A: Direct & 0.20 [0.10, 0.30] & 0.20 [0.10, 0.30]" in success
     assert "A+S: Direct + snapping & 0.25 [0.10, 0.40] & --" in success
@@ -52,6 +52,15 @@ def test_tables_and_figure_from_two_runs_and_a_control(tmp_path):
     with (out / "models.csv").open(encoding="utf-8") as f:
         plotted = list(csv.DictReader(f))
     assert len(plotted) == 2 * 4 + 1 + 2 * 4  # successes (A+S once) and contrasts
+
+
+def test_the_decision_row_names_the_supported_hypotheses():
+    est = cmp.Estimate(0.1, -0.1, 0.3)
+    none = cmp.ModelResult("other/model", {}, dict.fromkeys(st.CONTRASTS, est),
+                           dict.fromkeys(st.HYPOTHESES, False), {})
+    some = cmp.ModelResult("other/model", {}, dict.fromkeys(st.CONTRASTS, est),
+                           {"H1": False, "H2": True, "H3": True}, {})
+    assert "Supported & none & H2, H3 \\\\" in cmp.contrasts_table([none, some])
 
 
 def test_a_control_without_its_main_run_is_refused(tmp_path, capsys):
