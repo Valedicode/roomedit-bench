@@ -1,25 +1,38 @@
 panel,model,quantity,estimate,ci_low,ci_high
 dialogue success,DeepSeek V4 Flash,A,0.2607,0.2016,0.3333
+goals-only success,DeepSeek V4 Flash,A,0.7308,,
 dialogue success,DeepSeek V4 Flash,A+C,0.5385,0.4683,0.6184
+goals-only success,DeepSeek V4 Flash,A+C,0.7051,,
 dialogue success,DeepSeek V4 Flash,B0,0.5726,0.4618,0.6911
+goals-only success,DeepSeek V4 Flash,B0,0.6538,,
 dialogue success,DeepSeek V4 Flash,B,0.6667,0.5741,0.7727
+goals-only success,DeepSeek V4 Flash,B,0.7521,,
 dialogue success,DeepSeek V4 Flash,A+S,0.4701,0.4115,0.5344
+goals-only success,DeepSeek V4 Flash,A+S,0.5171,,
 contrast,DeepSeek V4 Flash,H1: B0 - A,0.3120,0.1905,0.4304
 contrast,DeepSeek V4 Flash,H2: A+C - A,0.2778,0.1899,0.3728
 contrast,DeepSeek V4 Flash,H2: B - B0,0.0940,0.0442,0.1528
 contrast,DeepSeek V4 Flash,H3: (A+C - A) - (B - B0),0.1838,0.0822,0.2863
 dialogue success,Muse Ember,A,0.4915,0.4232,0.5667
+goals-only success,Muse Ember,A,0.7479,,
 dialogue success,Muse Ember,A+C,0.6410,0.5610,0.7312
+goals-only success,Muse Ember,A+C,0.7350,,
 dialogue success,Muse Ember,B0,0.5897,0.4921,0.7028
+goals-only success,Muse Ember,B0,0.6838,,
 dialogue success,Muse Ember,B,0.6752,0.5812,0.7822
+goals-only success,Muse Ember,B,0.7821,,
 contrast,Muse Ember,H1: B0 - A,0.0983,-0.0183,0.2321
 contrast,Muse Ember,H2: A+C - A,0.1496,0.0921,0.2154
 contrast,Muse Ember,H2: B - B0,0.0855,0.0489,0.1316
 contrast,Muse Ember,H3: (A+C - A) - (B - B0),0.0641,0.0041,0.1250
 dialogue success,Mistral Small,A,0.0000,0.0000,0.0000
+goals-only success,Mistral Small,A,0.0043,,
 dialogue success,Mistral Small,A+C,0.0000,0.0000,0.0000
+goals-only success,Mistral Small,A+C,0.0427,,
 dialogue success,Mistral Small,B0,0.0427,0.0000,0.0923
+goals-only success,Mistral Small,B0,0.0556,,
 dialogue success,Mistral Small,B,0.0556,0.0000,0.1152
+goals-only success,Mistral Small,B,0.0684,,
 contrast,Mistral Small,H1: B0 - A,0.0427,0.0000,0.0923
 contrast,Mistral Small,H2: A+C - A,0.0000,0.0000,0.0000
 contrast,Mistral Small,H2: B - B0,0.0128,0.0000,0.0328
