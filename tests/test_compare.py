@@ -98,8 +98,25 @@ def test_robustness_settings_and_dataset_tables(tmp_path):
             "\\texttt{deepinfra/fp8} & 3 & provider default & yes & 5 & 1.00") in settings
     dataset = (out / "dataset.tex").read_text("utf-8")
     assert "simple & 1 & 0.50" in dataset and "undo & 1 & 0.50" in dataset
-    assert "add" not in dataset  # another condition: not counted twice
+    assert "\nadd &" not in dataset  # another condition: not counted twice
     assert "dialogues & 1 & --" in dataset and "rooms & 1 & --" in dataset
+
+
+def test_every_table_is_a_three_line_table(tmp_path):
+    for name, model in (("one", "deepseek/deepseek-v4-flash-0731"), ("two", "other/model")):
+        write_run(tmp_path / name, model, 0.3, 0.1)
+        write_extras(tmp_path / name, model)
+    write_control(tmp_path / "rep", "deepseek/deepseek-v4-flash-0731")
+    out = tmp_path / "out"
+    assert cmp.main([str(tmp_path / "one"), str(tmp_path / "two"), "--control",
+                     str(tmp_path / "rep"), "--tasks-dir", str(ROOT / "tasks"),
+                     "--out", str(out)]) == 0
+    tables = {t.name: t.read_text("utf-8") for t in out.glob("*.tex")}
+    assert {"robustness.tex", "dataset.tex", "success.tex"} <= set(tables)
+    for name, text in tables.items():
+        rules = [text.count(r) for r in ("\\toprule", "\\midrule", "\\bottomrule")]
+        assert rules == [1, 1, 1], name
+    assert tables["robustness.tex"].count("\\addlinespace") == 1  # between the two models
 
 
 def test_runs_without_robustness_checks_get_no_robustness_table(tmp_path):

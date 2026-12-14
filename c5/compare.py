@@ -17,6 +17,8 @@ the repair control, ``control.csv`` (``c5.control``). Nothing is recomputed here
 * ``settings.tex`` (when every run has its manifest and scores): model, provider, seeds,
   temperature, calls and logged cost of every run;
 * ``dataset.tex`` (with ``--tasks-dir``): dialogues, rooms and turns by type of the test set.
+
+Every table is a three-line table: top, header and bottom rule; groups are set apart by space.
 """
 
 from __future__ import annotations
@@ -250,15 +252,16 @@ def control_table(m: ModelResult) -> str:
 
 
 def robustness_table(results: Sequence[ModelResult]) -> str:
-    """Per model: the confirmatory contrasts, then each exploratory check of ``c5.explore``."""
+    """Per model: the confirmatory contrasts, then each exploratory check of ``c5.explore``.
+    Three rules only: the models are set apart by space, not by more rules."""
     header = ["Analysis", *(SHORT[c].replace("\u2212", "$-$").replace("  ", " ")
                             for c in CONTRASTS)]
     lines = ["% The confirmatory contrasts and the exploratory checks (c5.explore), 95% "
              "intervals; written by c5.compare.",
              f"\\begin{{tabular}}{{l{'c' * len(CONTRASTS)}}}", "\\toprule",
-             " & ".join(header) + " \\\\"]
-    for m in results:
-        lines += ["\\midrule",
+             " & ".join(header) + " \\\\", "\\midrule"]
+    for k, m in enumerate(results):
+        lines += [*(["\\addlinespace"] if k else []),
                   f"\\multicolumn{{{len(header)}}}{{l}}{{\\textit{{{m.label}}}}} \\\\"]
         lines.append(" & ".join(["Confirmatory (2 cm)",
                                  *(m.contrasts[c].tex(signed=True) for c in CONTRASTS)]) + " \\\\")
@@ -331,7 +334,7 @@ def dataset_table(run_dir: Path, tasks_dir: Path) -> str:
     rooms = {info[d].room for d in dialogues}
     counts = Counter(r["turn_type"] for r in turns)
     rows = [[t, str(n), f"{n / len(turns):.2f}"] for t, n in counts.most_common()]
-    rows.append(["\\midrule all turns", str(len(turns)), "1.00"])
+    rows.append(["\\addlinespace all turns", str(len(turns)), "1.00"])  # space, not a 4th rule
     rows += [["dialogues", str(len(dialogues)), "--"], ["rooms", str(len(rooms)), "--"]]
     note = (f"Test set: {len(dialogues)} dialogues in {len(rooms)} rooms, "
             f"{len(turns)} turns per condition and seed")
