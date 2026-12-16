@@ -34,8 +34,8 @@ POSIX shell loops, which cmd and PowerShell cannot run.
 
 `make all` runs the tests and lint, checks that every gold constraint set is satisfiable, scores
 each test run, runs the pre-registered statistics, the secondary metrics, the exploratory
-robustness checks and the repair control, and draws the figures, storyboards and the human-check
-sheet.
+robustness checks and the repair control, draws the figures, storyboards and the human-check
+sheet, and scores the human check's answer sheets.
 
 To check that the logs themselves follow from the call cache and the current code, replay a run
 (slow, about 1.5 hours a run):
@@ -55,7 +55,7 @@ make replay-check RUN=test-flash
 | `runs/<run>/figures/` | success, contrasts, per-turn, turn types, components, storyboard, gallery |
 | `runs/test-flash-repair/control.csv` | the `A+S` repair control against the main run |
 | `runs/compare/` | the cross-model figure and the LaTeX tables |
-| `runs/test-flash/human_check/` | the blind rating sheet of the human check |
+| `runs/test-flash/human_check/` | the human check: blind rating sheet, both raters' answers, agreement (`agreement.csv`) |
 
 ### Runs
 
@@ -176,7 +176,9 @@ every push to `develop`.
 uv run python -m c5.human_check score runs/test-flash <answers.csv> [<answers.csv> ...]
 ```
 
-reports agreement and Cohen's kappa with the evaluator and between raters.
+reports agreement and Cohen's kappa with the evaluator and between raters. The committed sheets
+are the author's (`answers_author.csv`) and an LLM judge's (`answers_llm_judge.csv`); `make all`
+rescores them into `agreement.csv`.
 
 ## How a run works
 
