@@ -1,4 +1,4 @@
-The task set and the recorded runs of C5 RoomEdit, that is everything under tasks/ and
+The task set and the recorded runs of roomedit-bench, that is everything under tasks/ and
 runs/ (rooms, dialogues, gold constraint sets, model call cache, run logs, scores, tables
 and figures), are licensed under the Creative Commons Attribution 4.0 International
 License (CC BY 4.0).
