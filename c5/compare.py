@@ -173,6 +173,13 @@ def _style(condition: str) -> tuple[str, dict]:
     return "o", fg._marker(condition)
 
 
+def _control_label(results: Sequence[ModelResult]) -> str:
+    """Legend entry of A+S, naming the models it was run for when not all of them."""
+    runs = [m.label.split()[0] for m in results if CONTROL in m.success]
+    only = f" ({', '.join(runs)} only)" if len(runs) < len(results) else ""
+    return f"A+S: Direct + snapping{only}"
+
+
 def figure(results: Sequence[ModelResult], out_dir: Path) -> None:
     conds = [*CONDITIONS, *([CONTROL] if any(CONTROL in m.success for m in results) else [])]
     names = list(CONTRASTS)
@@ -212,7 +219,7 @@ def figure(results: Sequence[ModelResult], out_dir: Path) -> None:
     left.set_title("Dialogue success", loc="left")
     fg._grid(left, "x")
     handles = [left.plot([], [], _style(c)[0], **_style(c)[1])[0] for c in conds]
-    labels = [fg.CONDITION_LABEL.get(c, "A+S: Direct + snapping") for c in conds]
+    labels = [fg.CONDITION_LABEL.get(c, _control_label(results)) for c in conds]
     ticks = any(m.goals_only for m in results)
     if ticks:
         handles.append(left.plot([], [], **TICK)[0])

@@ -81,6 +81,14 @@ def test_the_decision_row_names_the_supported_hypotheses():
     assert "Supported & none & H2, H3 \\\\" in cmp.contrasts_table([none, some])
 
 
+def test_the_legend_names_the_models_the_control_was_run_for():
+    est = cmp.Estimate(0.5, 0.4, 0.6)
+    flash = cmp.ModelResult("deepseek/deepseek-v4-flash-0731", {"A+S": est}, {}, {}, {})
+    ember = cmp.ModelResult("meta/muse-ember", {"A": est}, {}, {}, {})
+    assert cmp._control_label([flash, ember]) == "A+S: Direct + snapping (DeepSeek only)"
+    assert cmp._control_label([flash]) == "A+S: Direct + snapping"
+
+
 def test_a_control_without_its_main_run_is_refused(tmp_path, capsys):
     write_run(tmp_path / "one", "other/model", 0.3, 0.1)
     write_control(tmp_path / "rep", "deepseek/deepseek-v4-flash-0731")
