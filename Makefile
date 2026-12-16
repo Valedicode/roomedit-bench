@@ -9,8 +9,9 @@ RESULTS_RUNS ?= test-flash test-ember test-mistral-small
 # The exploratory repair control (A+S) and the main run it is compared with.
 REPAIR_RUN ?= test-flash-repair
 REPAIR_MAIN ?= test-flash
-# The run the human check samples its turns from.
+# The run the human check samples its turns from, and the raters' filled answer sheets.
 HUMAN_RUN ?= test-flash
+HUMAN_ANSWERS ?= answers_author.csv answers_llm_judge.csv
 
 .PHONY: all test lint check-gold results evaluate stats secondary explore repair-control compare render human-check static-demo figures replay-check run-pilot
 
@@ -64,10 +65,12 @@ render:
 		$(UV) run python -m c5.render runs/$$r --tasks-dir tasks || exit 1; \
 	done
 
-# Blind rating sheet of the human check (c5/human_check.py). After rating:
-#   uv run python -m c5.human_check score runs/$(HUMAN_RUN) <answers.csv> ...
+# Blind rating sheet of the human check (c5/human_check.py), then the agreement of the committed
+# answer sheets with the evaluator and with each other (agreement.csv)
 human-check:
 	$(UV) run python -m c5.human_check build runs/$(HUMAN_RUN) --tasks-dir tasks
+	$(UV) run python -m c5.human_check score runs/$(HUMAN_RUN) \
+		$(addprefix runs/$(HUMAN_RUN)/human_check/,$(HUMAN_ANSWERS))
 
 # Replay data for the static demo (web/public/data, gitignored); then, in web/:
 #   NEXT_PUBLIC_C5_STATIC=1 NEXT_PUBLIC_BASE_PATH=/roomedit-bench pnpm build

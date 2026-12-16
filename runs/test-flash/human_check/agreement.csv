@@ -1,0 +1,13 @@
+rater_a,rater_b,question,n,agreement,kappa
+evaluator,answers_author,q1_instruction,30,0.7000,0.1176
+evaluator,answers_author,q2_earlier,17,0.7059,0.1414
+evaluator,answers_author,q3_physical,30,0.9333,0.7143
+evaluator,answers_author,q4_overall,30,0.6333,0.2667
+evaluator,answers_llm_judge,q1_instruction,30,0.7000,0.1176
+evaluator,answers_llm_judge,q2_earlier,17,0.7059,0.1414
+evaluator,answers_llm_judge,q3_physical,30,0.9333,0.7143
+evaluator,answers_llm_judge,q4_overall,30,0.6333,0.2667
+answers_author,answers_llm_judge,q1_instruction,30,1.0000,1.0000
+answers_author,answers_llm_judge,q2_earlier,19,1.0000,1.0000
+answers_author,answers_llm_judge,q3_physical,30,1.0000,1.0000
+answers_author,answers_llm_judge,q4_overall,30,1.0000,1.0000
