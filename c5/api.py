@@ -248,7 +248,7 @@ def create_app(
             scenes=s.scenes, turns=s.turns,
         )
 
-    app = FastAPI(title="C5 RoomEdit demo API")
+    app = FastAPI(title="roomedit-bench demo API")
 
     @app.get("/api/health")
     def health() -> Health:

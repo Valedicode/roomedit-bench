@@ -1,7 +1,7 @@
 [project]
 name = "c5"
 version = "0.1.0"
-description = "C5 RoomEdit: multi-turn language editing of 3D rooms (2x2: format x checker feedback)"
+description = "roomedit-bench: multi-turn language editing of 3D rooms (2x2: format x checker feedback)"
 requires-python = ">=3.12,<3.13"
 license = "MIT"
 dependencies = [
