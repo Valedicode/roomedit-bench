@@ -180,11 +180,13 @@ def figure(results: Sequence[ModelResult], out_dir: Path) -> None:
     fig, (left, right) = plt.subplots(1, 2, figsize=(7.4, 1.5 + 0.8 * n),
                                       gridspec_kw={"width_ratios": [1, 1.1]})
     table: list[list[object]] = []
-    span = 0.62
+    # rows of one model sit close together, centred on its label, with a wide gap and a rule
+    # between models so the groups read apart
+    step = 0.5 / max(len(conds) - 1, 1)
     for i, m in enumerate(results):
         present = [c for c in conds if c in m.success]
         for k, c in enumerate(present):
-            y = i - span / 2 + span * k / max(len(conds) - 1, 1)
+            y = i + (k - (len(present) - 1) / 2) * step
             e = m.success[c]
             marker, style = _style(c)
             left.plot([e.low, e.high], [y, y], color=style["color"], linewidth=1.2)
@@ -200,6 +202,9 @@ def figure(results: Sequence[ModelResult], out_dir: Path) -> None:
             right.plot(e.value, y, MARKERS[i % len(MARKERS)], color=fg.INK, markersize=5,
                        markerfacecolor=fg.INK if e.low > 0 else "white", markeredgewidth=1.2)
             table.append(["contrast", m.label, name, e.value, e.low, e.high])
+    for ax, groups in ((left, n), (right, len(names))):
+        for b in range(1, groups):
+            ax.axhline(b - 0.5, color=fg.INK_2, linewidth=0.6, alpha=0.4)
     left.set_yticks(range(n), [m.label for m in results])
     left.set_ylim(n - 0.5, -0.5)
     left.set_xlim(-0.03, 1)
