@@ -1,0 +1,18 @@
+% Sensitivity, H4 and McNemar (exploratory) of c5.stats, 95% room-clustered intervals; written by c5.compare.
+\begin{tabular}{lccc}
+\toprule
+Analysis & DeepSeek V4 Flash & Muse Ember & Mistral Small \\
+\midrule
+Sensitivity (74 dialogues): H1 B0 $-$ A & +0.33 [+0.20, +0.45] & +0.12 [$-$0.00, +0.25] & +0.05 [+0.00, +0.10] \\
+Sensitivity (74 dialogues): H2 A+C $-$ A & +0.28 [+0.19, +0.38] & +0.16 [+0.10, +0.22] & +0.00 [+0.00, +0.00] \\
+Sensitivity (74 dialogues): H2 B $-$ B0 & +0.10 [+0.05, +0.16] & +0.09 [+0.05, +0.14] & +0.01 [+0.00, +0.03] \\
+Sensitivity (74 dialogues): H3 interaction & +0.18 [+0.08, +0.29] & +0.07 [+0.00, +0.13] & $-$0.01 [$-$0.03, +0.00] \\
+H4: B0 $-$ A, correction/undo/reference turns & +0.33 [+0.26, +0.40] & +0.12 [+0.06, +0.19] & +0.51 [+0.42, +0.60] \\
+H4: B0 $-$ A, other turns & +0.20 [+0.13, +0.25] & +0.01 [$-$0.06, +0.08] & +0.36 [+0.27, +0.43] \\
+H4: difference of the two & +0.14 [+0.09, +0.18] & +0.12 [+0.06, +0.17] & +0.16 [+0.08, +0.23] \\
+H4: UCR(A) $-$ UCR(B0) & +0.0004 [$-$0.0018, +0.0032] & $-$0.0005 [$-$0.0022, +0.0014] & +0.0070 [+0.0021, +0.0116] \\
+McNemar B0 vs. A, $p$ per seed & $<$0.001 / $<$0.001 / $<$0.001 & 0.311 / 0.200 / 0.324 & 0.250 / 0.125 / 0.250 \\
+McNemar A+C vs. A, $p$ per seed & $<$0.001 / $<$0.001 / $<$0.001 & $<$0.001 / $<$0.001 / $<$0.001 & 1.000 / 1.000 / 1.000 \\
+McNemar B vs. B0, $p$ per seed & 0.008 / 0.031 / 0.008 & 0.008 / 0.016 / 0.062 & 1.000 / 1.000 / 0.500 \\
+\bottomrule
+\end{tabular}

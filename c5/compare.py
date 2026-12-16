@@ -1,29 +1,42 @@
 """Cross-model figure and LaTeX tables, from the per-run outputs ``make all`` already wrote.
 
-Inputs, per run: ``stats.csv`` (``c5.stats``) and ``figures/success.csv`` (``c5.figures``);
-for the repair control, ``control.csv`` (``c5.control``). Nothing is recomputed here.
+Inputs, per run: ``stats.csv`` (``c5.stats``), ``figures/success.csv`` (``c5.figures``),
+``explore.csv`` (``c5.explore``), ``scores.csv`` (``c5.evaluate``) and ``manifest.json``; for
+the repair control, ``control.csv`` (``c5.control``). Nothing is recomputed here.
 
-``python -m c5.compare runs/<run> ... [--control runs/<repair run>] [--out runs/compare]``
-writes:
+``python -m c5.compare runs/<run> ... [--control runs/<repair run>] [--tasks-dir tasks]
+[--out runs/compare]`` writes:
 
 * ``models.png/.pdf/.csv``: dialogue success per condition and the H1 to H3 contrasts, one row
   per model, with 95% room-clustered intervals; A+S where a control run is given;
-* ``success.tex``, ``contrasts.tex`` and, with a control run, ``control.tex``: booktabs tables.
+* ``success.tex``, ``contrasts.tex`` and, with a control run, ``control.tex``: booktabs tables;
+* ``exploratory.tex``: the pre-registered sensitivity analysis, H4 and the per-seed McNemar
+  tests of ``stats.csv``, per model;
+* ``robustness.tex`` (when every run has ``explore.csv``): the contrasts again under the
+  exploratory checks, per model;
+* ``settings.tex`` (when every run has its manifest and scores): model, provider, seeds,
+  temperature, calls and logged cost of every run;
+* ``dataset.tex`` (with ``--tasks-dir``): dialogues, rooms and turns by type of the test set.
+
+Every table is a three-line table: top, header and bottom rule; groups are set apart by space.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import json
 import sys
+from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 
 from c5 import figures as fg
-from c5.stats import CONDITIONS, CONTRASTS, HYPOTHESES
+from c5.models import MODELS
+from c5.stats import CONDITIONS, CONTRASTS, HYPOTHESES, dialogue_info
 
 MODEL_LABEL = {
     "deepseek/deepseek-v4-flash-0731": "DeepSeek V4 Flash",
@@ -33,6 +46,19 @@ MODEL_LABEL = {
 CONTROL = "A+S"
 CONTROL_CONTRASTS = ("A+S - A", "B0 - A+S", "A+C - A+S")
 MARKERS = ("o", "s", "^", "D", "v")
+# exploratory checks of c5.explore shown in robustness.tex, after the confirmatory row
+ROBUSTNESS = (("collision > 0 cm", "Collision tolerance 0 cm"),
+              ("collision > 10 cm", "Collision tolerance 10 cm"),
+              ("goals only", "Goals only"),
+              ("room level", "Room-level means, t-interval"))
+# exploratory and sensitivity quantities of c5.stats shown in exploratory.tex
+H4 = (("H4: B0 - A turn success on correction, undo and reference turns",
+       "H4: B0 $-$ A, correction/undo/reference turns"),
+      ("H4: B0 - A turn success on other turns", "H4: B0 $-$ A, other turns"),
+      ("H4: (B0 - A) on correction, undo and reference turns minus on other turns",
+       "H4: difference of the two"),
+      ("H4: UCR(A) - UCR(B0)", "H4: UCR(A) $-$ UCR(B0)"))
+MCNEMAR = ("McNemar: B0 vs A", "McNemar: A+C vs A", "McNemar: B vs B0")
 SHORT = {"H1: B0 - A": "H1  B0 \u2212 A", "H2: A+C - A": "H2  A+C \u2212 A",
          "H2: B - B0": "H2  B \u2212 B0", "H3: (A+C - A) - (B - B0)": "H3  interaction"}
 
@@ -61,6 +87,13 @@ class ModelResult:
     contrasts: dict[str, Estimate]  # confirmatory contrast -> difference
     supported: dict[str, bool]  # H1, H2, H3
     control: dict[str, Estimate]  # A+S quantities, when there is a control run
+    explore: dict[str, Estimate] = field(default_factory=dict)  # c5.explore quantity -> value
+    p_values: dict[str, float] = field(default_factory=dict)  # room-level sign-flip p
+    sensitivity: dict[str, Estimate] = field(default_factory=dict)  # without hindsight dialogues
+    exploratory: dict[str, Estimate] = field(default_factory=dict)  # H4
+    mcnemar: dict[str, list[float]] = field(default_factory=dict)  # contrast -> p per seed
+    n_sensitivity: int | None = None
+    run_dir: Path | None = None
 
     @property
     def label(self) -> str:
@@ -87,7 +120,22 @@ def load(run_dir: Path) -> ModelResult:
                  if r["analysis"] == "confirmatory" and r["quantity"] in CONTRASTS}
     supported = {r["quantity"]: r["supported"] == "1" for r in stats
                  if r["analysis"] == "confirmatory" and r["quantity"] in HYPOTHESES}
-    return ModelResult(models.pop(), success, contrasts, supported, {})
+    result = ModelResult(models.pop(), success, contrasts, supported, {}, run_dir=run_dir)
+    for r in stats:
+        if r["analysis"] == "sensitivity" and r["quantity"] in CONTRASTS:
+            result.sensitivity[r["quantity"]] = _est(r)
+            result.n_sensitivity = int(r["n"]) if r["n"] else None
+        elif r["analysis"] == "exploratory" and r["ci_low"]:
+            result.exploratory[r["quantity"]] = _est(r)
+        elif r["analysis"] == "exploratory" and r["p_value"]:
+            result.mcnemar.setdefault(r["quantity"], []).append(float(r["p_value"]))
+    if (run_dir / "explore.csv").is_file():
+        for r in _read(run_dir / "explore.csv"):
+            if r["ci_low"] and r["ci_high"]:
+                result.explore[r["quantity"]] = _est(r)
+            if r["p_value"]:
+                result.p_values[r["quantity"]] = float(r["p_value"])
+    return result
 
 
 def add_control(results: Sequence[ModelResult], control_dir: Path) -> None:
@@ -190,8 +238,9 @@ def success_table(results: Sequence[ModelResult]) -> str:
 def contrasts_table(results: Sequence[ModelResult]) -> str:
     rows = [[_minus(c.replace(": ", " ")),
              *(m.contrasts[c].tex(signed=True) for m in results)] for c in CONTRASTS]
-    rows += [[f"{h} supported", *("yes" if m.supported[h] else "no" for m in results)]
-             for h in HYPOTHESES]
+    # one decision row: the hypotheses each model supports under the pre-registered rule
+    rows.append(["Supported", *(", ".join(h for h in HYPOTHESES if m.supported[h]) or "none"
+                                for m in results)])
     return _tabular(["Contrast", *(m.label for m in results)], rows,
                     "Confirmatory contrasts in dialogue success, 95% room-clustered intervals")
 
@@ -203,10 +252,101 @@ def control_table(m: ModelResult) -> str:
                     f"Repair control (exploratory), {m.label}")
 
 
+def robustness_table(results: Sequence[ModelResult]) -> str:
+    """Per model: the confirmatory contrasts, then each exploratory check of ``c5.explore``.
+    Three rules only: the models are set apart by space, not by more rules."""
+    header = ["Analysis", *(SHORT[c].replace("\u2212", "$-$").replace("  ", " ")
+                            for c in CONTRASTS)]
+    lines = ["% The confirmatory contrasts and the exploratory checks (c5.explore), 95% "
+             "intervals; written by c5.compare.",
+             f"\\begin{{tabular}}{{l{'c' * len(CONTRASTS)}}}", "\\toprule",
+             " & ".join(header) + " \\\\", "\\midrule"]
+    for k, m in enumerate(results):
+        lines += [*(["\\addlinespace"] if k else []),
+                  f"\\multicolumn{{{len(header)}}}{{l}}{{\\textit{{{m.label}}}}} \\\\"]
+        lines.append(" & ".join(["Confirmatory (2 cm)",
+                                 *(m.contrasts[c].tex(signed=True) for c in CONTRASTS)]) + " \\\\")
+        for prefix, label in ROBUSTNESS:
+            lines.append(" & ".join([label, *(m.explore[f"{prefix}: {c}"].tex(signed=True)
+                                               for c in CONTRASTS)]) + " \\\\")
+        lines.append(" & ".join(["Room-level sign-flip $p$",
+                                 *(f"{m.p_values[f'room level: {c}']:.3f}" for c in CONTRASTS)])
+                     + " \\\\")
+    return "\n".join([*lines, "\\bottomrule", "\\end{tabular}", ""])
+
+
+def _p(value: float) -> str:
+    return "$<$0.001" if value < 0.001 else f"{value:.3f}"
+
+
+def exploratory_table(results: Sequence[ModelResult]) -> str:
+    """The rest of the pre-registered analysis: sensitivity, H4 (exploratory), McNemar."""
+    sizes = {m.n_sensitivity for m in results}
+    n = str(next(iter(sizes))) if len(sizes) == 1 else "--"
+    rows = [[f"Sensitivity ({n} dialogues): "
+             + SHORT[c].replace("\u2212", "$-$").replace("  ", " "),
+             *(m.sensitivity[c].tex(signed=True) for m in results)] for c in CONTRASTS]
+    for quantity, label in H4:
+        digits = 4 if "UCR" in quantity else 2
+        rows.append([label, *(_minus(
+            f"{e.value:+.{digits}f} [{e.low:+.{digits}f}, {e.high:+.{digits}f}]")
+            for e in (m.exploratory[quantity] for m in results))])
+    rows += [[f"{_minus(c.replace('McNemar: ', 'McNemar ').replace(' vs ', ' vs. '))}, "
+              "$p$ per seed", *(" / ".join(_p(v) for v in m.mcnemar[c]) for m in results)]
+             for c in MCNEMAR]
+    return _tabular(["Analysis", *(m.label for m in results)], rows,
+                    "Sensitivity, H4 and McNemar (exploratory) of c5.stats, 95% "
+                    "room-clustered intervals")
+
+
+def _manifest(run_dir: Path) -> dict:
+    return json.loads((run_dir / "manifest.json").read_text("utf-8"))["config"]
+
+
+def settings_table(results: Sequence[ModelResult]) -> str:
+    """How each run called its model, and what the calls cost as logged."""
+    rows = []
+    for m in results:
+        if m.run_dir is None:
+            raise ValueError(f"no run directory for {m.label}")
+        config = _manifest(m.run_dir)
+        scores = _read(m.run_dir / "scores.csv")
+        spec = next((s for s in MODELS.values() if s.slug == m.model), None)
+        temperature = config.get("temperature")
+        rows.append([m.label, f"\\texttt{{{m.model}}}",
+                     f"\\texttt{{{config['provider'][m.model]}}}",
+                     str(len(config["seeds"])),
+                     "provider default" if temperature is None else f"{temperature:g}",
+                     "yes" if spec is None or spec.send_seed else "no",
+                     f"{sum(int(r['attempts'] or 0) for r in scores):,}".replace(",", "{,}"),
+                     f"{sum(float(r['cost'] or 0) for r in scores):.2f}"])
+    return _tabular(["Model", "OpenRouter slug", "Provider", "Seeds", "Temperature",
+                     "Seed sent", "Model calls", "Cost (USD)"], rows,
+                    "Model settings, calls and logged cost of each run")
+
+
+def dataset_table(run_dir: Path, tasks_dir: Path) -> str:
+    """The test set as one condition and seed of a run saw it: turns by type."""
+    scores = _read(run_dir / "scores.csv")
+    first = min((r["condition"], int(r["seed"])) for r in scores)
+    turns = [r for r in scores if (r["condition"], int(r["seed"])) == first]
+    dialogues = {r["dialogue_id"] for r in turns}
+    info = dialogue_info(tasks_dir)
+    rooms = {info[d].room for d in dialogues}
+    counts = Counter(r["turn_type"] for r in turns)
+    rows = [[t, str(n), f"{n / len(turns):.2f}"] for t, n in counts.most_common()]
+    rows.append(["\\addlinespace all turns", str(len(turns)), "1.00"])  # space, not a 4th rule
+    rows += [["dialogues", str(len(dialogues)), "--"], ["rooms", str(len(rooms)), "--"]]
+    note = (f"Test set: {len(dialogues)} dialogues in {len(rooms)} rooms, "
+            f"{len(turns)} turns per condition and seed")
+    return _tabular(["Turn type", "Turns", "Share"], rows, note)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m c5.compare", description=__doc__.split("\n")[0])
     p.add_argument("runs", type=Path, nargs="+", help="scored and analysed run directories")
     p.add_argument("--control", type=Path, help="the repair-control run (control.csv)")
+    p.add_argument("--tasks-dir", type=Path, help="task files, for dataset.tex")
     p.add_argument("--out", type=Path, default=Path("runs") / "compare")
     args = p.parse_args(argv)
     try:
@@ -225,6 +365,23 @@ def main(argv: list[str] | None = None) -> int:
         if m.control:
             (args.out / "control.tex").write_text(control_table(m), "utf-8", newline="\n")
             written.append("control.tex")
+    try:
+        tables = {}
+        if all(m.sensitivity and m.mcnemar for m in results):
+            tables["exploratory.tex"] = exploratory_table(results)
+        if all(m.run_dir and (m.run_dir / "manifest.json").is_file()
+               and (m.run_dir / "scores.csv").is_file() for m in results):
+            tables["settings.tex"] = settings_table(results)
+        if all(m.p_values for m in results):
+            tables["robustness.tex"] = robustness_table(results)
+        if args.tasks_dir:
+            tables["dataset.tex"] = dataset_table(args.runs[0], args.tasks_dir)
+    except (OSError, KeyError, ValueError) as e:
+        print(f"not compared: {e}", file=sys.stderr)
+        return 1
+    for name, text in tables.items():
+        (args.out / name).write_text(text, "utf-8", newline="\n")
+        written.append(name)
     print(f"wrote {', '.join(written)} to {args.out}")
     return 0
 
