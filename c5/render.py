@@ -4,7 +4,7 @@ Geometry and problems come from ``c5.evaluate`` (box corners, collisions, bounds
 doors), so a drawing shows exactly what was scored. North (z = 0) is at the top.
 
 * ``storyboard``: one dialogue and seed, one row per condition and one column per turn; each
-  cell is the scene after the turn with a pass or fail mark (the poster's turns x conditions
+  cell is the scene after the turn with a pass or fail mark (a turns x conditions
   matrix), with the objects each turn moved named. By default the dialogue whose conditions
   disagree on the most turns (seed 1).
 * ``gallery``: failed turns, for each condition the first examples of different failure
