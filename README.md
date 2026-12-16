@@ -16,7 +16,8 @@ condition, `A+S`, is the direct pose patch with physical snapping and no checker
 the browser, all conditions side by side. No model is called there.
 
 The hypotheses, metrics and analysis are pre-registered in [`docs/prereg.md`](docs/prereg.md),
-frozen at tag `v-freeze`.
+frozen at tag `v-freeze`. It cites `docs/PLAN.md`, the author's project plan, which is not
+published; the pre-registration states the hypotheses and the analysis in full.
 
 ## Reproducing the results
 
@@ -27,6 +28,9 @@ API key is needed.
 make all
 git status   # shows no change: the rebuild matches what is committed
 ```
+
+On Windows, run `make` from Git Bash (with the conda env activated) or WSL: the targets use
+POSIX shell loops, which cmd and PowerShell cannot run.
 
 `make all` runs the tests and lint, checks that every gold constraint set is satisfiable, scores
 each test run, runs the pre-registered statistics, the secondary metrics, the exploratory
