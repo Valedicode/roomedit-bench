@@ -51,7 +51,25 @@ def test_tables_and_figure_from_two_runs_and_a_control(tmp_path):
         assert (out / f"models.{ext}").exists()
     with (out / "models.csv").open(encoding="utf-8") as f:
         plotted = list(csv.DictReader(f))
-    assert len(plotted) == 2 * 4 + 1 + 2 * 4  # successes (A+S once) and contrasts
+    # successes (A+S once), contrasts, and the control's goals-only tick of A+S
+    assert len(plotted) == 2 * 4 + 1 + 2 * 4 + 1
+    assert [r["quantity"] for r in plotted if r["panel"] == "goals-only success"] == ["A+S"]
+
+
+def test_the_figure_marks_success_on_goals_alone(tmp_path):
+    model = "deepseek/deepseek-v4-flash-0731"
+    write_run(tmp_path / "one", model, 0.3, 0.1)
+    rows = [st.Row(model, "exploratory", f"{cmp.GOALS_ONLY}{c}", 0.6 + 0.05 * k)
+            for k, c in enumerate(st.CONDITIONS)]
+    rows += [st.Row(model, "exploratory", "goals only: H1: B0 - A", 0.1, -0.05, 0.2)]
+    st.write_rows(rows, tmp_path / "one" / "explore.csv")
+    out = tmp_path / "out"
+    assert cmp.main([str(tmp_path / "one"), "--out", str(out)]) == 0
+    with (out / "models.csv").open(encoding="utf-8") as f:
+        ticks = [(r["quantity"], r["estimate"], r["ci_low"]) for r in csv.DictReader(f)
+                 if r["panel"] == "goals-only success"]
+    assert ticks == [("A", "0.6000", ""), ("A+C", "0.6500", ""), ("B0", "0.7000", ""),
+                     ("B", "0.7500", "")]
 
 
 def test_the_decision_row_names_the_supported_hypotheses():
@@ -61,6 +79,14 @@ def test_the_decision_row_names_the_supported_hypotheses():
     some = cmp.ModelResult("other/model", {}, dict.fromkeys(st.CONTRASTS, est),
                            {"H1": False, "H2": True, "H3": True}, {})
     assert "Supported & none & H2, H3 \\\\" in cmp.contrasts_table([none, some])
+
+
+def test_the_legend_names_the_models_the_control_was_run_for():
+    est = cmp.Estimate(0.5, 0.4, 0.6)
+    flash = cmp.ModelResult("deepseek/deepseek-v4-flash-0731", {"A+S": est}, {}, {}, {})
+    ember = cmp.ModelResult("meta/muse-ember", {"A": est}, {}, {}, {})
+    assert cmp._control_label([flash, ember]) == "A+S: Direct + snapping (DeepSeek only)"
+    assert cmp._control_label([flash]) == "A+S: Direct + snapping"
 
 
 def test_a_control_without_its_main_run_is_refused(tmp_path, capsys):

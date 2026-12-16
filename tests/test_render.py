@@ -25,6 +25,10 @@ def test_draw_scene_reports_what_the_evaluator_scores():
     # labels only on the moved objects and those with a problem
     assert {t.get_text() for t in ax.texts} == {"a", "b", "lamp"}
     plt.close(fig)
+    fig, ax = plt.subplots()
+    rd.draw_scene(ax, ROOM, after, before, labels=True, label_problems=False)
+    assert {t.get_text() for t in ax.texts} == {"b", "lamp"}  # "a" collides but did not move
+    plt.close(fig)
 
 
 def contrast_cells():

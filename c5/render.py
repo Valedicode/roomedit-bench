@@ -5,7 +5,8 @@ doors), so a drawing shows exactly what was scored. North (z = 0) is at the top.
 
 * ``storyboard``: one dialogue and seed, one row per condition and one column per turn; each
   cell is the scene after the turn with a pass or fail mark (the poster's turns x conditions
-  matrix). By default the dialogue whose conditions disagree on the most turns (seed 1).
+  matrix), with the objects each turn moved named. By default the dialogue whose conditions
+  disagree on the most turns (seed 1).
 * ``gallery``: failed turns, for each condition the first examples of different failure
   reasons (goal, standing constraint, physical), each with its instruction; dashed outlines
   show where moved objects stood before the turn.
@@ -49,12 +50,14 @@ def _moved(before: Scene | None, after: Scene) -> set[str]:
 
 
 def draw_scene(ax, room: Room, scene: Scene, before: Scene | None = None,
-               labels: bool = False, blind: bool = False) -> ev.Physical:
+               labels: bool = False, blind: bool = False,
+               label_problems: bool = True) -> ev.Physical:
     """Draw the room and ``scene`` on ``ax``; returns the scene's physical problems.
 
     Objects in a collision or out of bounds are red and hatched; a blocked door is red. Moved
     or added objects (against ``before``) have a dark outline, and their old pose is dashed.
-    ``labels`` names the moved objects and those with a problem.
+    ``labels`` names the moved objects and, with ``label_problems``, those with a problem
+    (small cells name only the moved ones, so labels of colliding objects do not pile up).
 
     ``blind`` (for human raters): no problem is highlighted, every object is named, and the
     walls' compass names and a 1 m scale bar are drawn.
@@ -75,7 +78,7 @@ def draw_scene(ax, room: Room, scene: Scene, before: Scene | None = None,
                                  edgecolor=fg.INK_2, linewidth=0.7, linestyle=(0, (2, 2))))
     for o in scene.objects:
         _box(ax, o, o.id in bad, o.id in moved,
-             blind or (labels and (o.id in bad or o.id in moved)))
+             blind or (labels and (o.id in moved or (label_problems and o.id in bad))))
     pad = 0.15
     if blind:
         pad = 0.45
@@ -176,7 +179,8 @@ def storyboard(cells: Mapping[tuple[str, str], ev.CellScore], task: Task, seed: 
                         color=fg.FORMAT_COLOUR[fg.CONDITION_STYLE[c][0]], fontweight="bold")
         for t in range(n):
             ok = default_success(cell, t)
-            draw_scene(axes[r][t + 1], task.room, scenes[t + 1], scenes[t])
+            draw_scene(axes[r][t + 1], task.room, scenes[t + 1], scenes[t], labels=True,
+                       label_problems=False)
             _mark(axes[r][t + 1], ok)
             table.append([d, seed, c, t, int(ok), "" if ok else failure_reasons(cell, t)])
     axes[0][0].set_title("start", fontsize=8, loc="left")
@@ -185,8 +189,8 @@ def storyboard(cells: Mapping[tuple[str, str], ev.CellScore], task: Task, seed: 
     wrapped = [textwrap.shorten(f"{t + 1}. {turn.text}", 120)
                for t, turn in enumerate(task.dialogue.turns)]
     fig.text(0.01, 0.0, "\n".join(wrapped), fontsize=6.5, color=fg.INK_2, va="top")
-    fig.suptitle(f"{d}, seed {seed} ({model}): scene after each turn; ✓ turn succeeds, "
-                 "✗ fails; red hatched: collision or out of bounds", fontsize=8.5,
+    fig.suptitle(f"{d}, seed {seed} ({model}): scene after each turn; ✓ succeeds, ✗ fails; "
+                 "dashed: old pose; red hatched: collision or out of bounds", fontsize=8.5,
                  x=0.01, ha="left")
     fig.tight_layout(rect=(0.06, 0.0, 1, 0.97))
     fg._save(fig, out_dir, "storyboard", ["dialogue", "seed", "condition", "turn", "success",

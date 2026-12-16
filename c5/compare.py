@@ -8,7 +8,10 @@ the repair control, ``control.csv`` (``c5.control``). Nothing is recomputed here
 [--out runs/compare]`` writes:
 
 * ``models.png/.pdf/.csv``: dialogue success per condition and the H1 to H3 contrasts, one row
-  per model, with 95% room-clustered intervals; A+S where a control run is given;
+  per model, with 95% room-clustered intervals; A+S where a control run is given. A grey tick
+  marks each condition's success when every turn only has to meet its own goals (``explore.csv``,
+  and ``control.csv`` for A+S): the gap to the condition's mark is the dialogues lost to
+  invalid scenes or broken earlier constraints;
 * ``success.tex``, ``contrasts.tex`` and, with a control run, ``control.tex``: booktabs tables;
 * ``exploratory.tex``: the pre-registered sensitivity analysis, H4 and the per-seed McNemar
   tests of ``stats.csv``, per model;
@@ -61,6 +64,10 @@ H4 = (("H4: B0 - A turn success on correction, undo and reference turns",
 MCNEMAR = ("McNemar: B0 vs A", "McNemar: A+C vs A", "McNemar: B vs B0")
 SHORT = {"H1: B0 - A": "H1  B0 \u2212 A", "H2: A+C - A": "H2  A+C \u2212 A",
          "H2: B - B0": "H2  B \u2212 B0", "H3: (A+C - A) - (B - B0)": "H3  interaction"}
+# c5.explore (and c5.control for A+S): dialogue success when a turn only has to meet its goals
+GOALS_ONLY = "goals only: dialogue success "
+TICK = {"marker": "|", "linestyle": "none", "color": fg.INK_2, "markersize": 7,
+        "markeredgewidth": 1.4}
 
 
 @dataclass(frozen=True)
@@ -92,6 +99,7 @@ class ModelResult:
     sensitivity: dict[str, Estimate] = field(default_factory=dict)  # without hindsight dialogues
     exploratory: dict[str, Estimate] = field(default_factory=dict)  # H4
     mcnemar: dict[str, list[float]] = field(default_factory=dict)  # contrast -> p per seed
+    goals_only: dict[str, float] = field(default_factory=dict)  # condition -> success on goals
     n_sensitivity: int | None = None
     run_dir: Path | None = None
 
@@ -131,6 +139,8 @@ def load(run_dir: Path) -> ModelResult:
             result.mcnemar.setdefault(r["quantity"], []).append(float(r["p_value"]))
     if (run_dir / "explore.csv").is_file():
         for r in _read(run_dir / "explore.csv"):
+            if r["quantity"].startswith(GOALS_ONLY) and r["estimate"]:
+                result.goals_only[r["quantity"].removeprefix(GOALS_ONLY)] = float(r["estimate"])
             if r["ci_low"] and r["ci_high"]:
                 result.explore[r["quantity"]] = _est(r)
             if r["p_value"]:
@@ -146,6 +156,8 @@ def add_control(results: Sequence[ModelResult], control_dir: Path) -> None:
         raise ValueError(f"{control_dir}: no main run of {model} among the runs given")
     target.control = {r["quantity"]: _est(r) for r in rows}
     target.success[CONTROL] = target.control[f"dialogue success {CONTROL}"]
+    if f"{GOALS_ONLY}{CONTROL}" in target.control:
+        target.goals_only[CONTROL] = target.control[f"{GOALS_ONLY}{CONTROL}"].value
 
 
 # ------------------------------------------------------------------ figure
@@ -161,6 +173,13 @@ def _style(condition: str) -> tuple[str, dict]:
     return "o", fg._marker(condition)
 
 
+def _control_label(results: Sequence[ModelResult]) -> str:
+    """Legend entry of A+S, naming the models it was run for when not all of them."""
+    runs = [m.label.split()[0] for m in results if CONTROL in m.success]
+    only = f" ({', '.join(runs)} only)" if len(runs) < len(results) else ""
+    return f"A+S: Direct + snapping{only}"
+
+
 def figure(results: Sequence[ModelResult], out_dir: Path) -> None:
     conds = [*CONDITIONS, *([CONTROL] if any(CONTROL in m.success for m in results) else [])]
     names = list(CONTRASTS)
@@ -168,16 +187,21 @@ def figure(results: Sequence[ModelResult], out_dir: Path) -> None:
     fig, (left, right) = plt.subplots(1, 2, figsize=(7.4, 1.5 + 0.8 * n),
                                       gridspec_kw={"width_ratios": [1, 1.1]})
     table: list[list[object]] = []
-    span = 0.62
+    # rows of one model sit close together, centred on its label, with a wide gap and a rule
+    # between models so the groups read apart
+    step = 0.5 / max(len(conds) - 1, 1)
     for i, m in enumerate(results):
         present = [c for c in conds if c in m.success]
         for k, c in enumerate(present):
-            y = i - span / 2 + span * k / max(len(conds) - 1, 1)
+            y = i + (k - (len(present) - 1) / 2) * step
             e = m.success[c]
             marker, style = _style(c)
             left.plot([e.low, e.high], [y, y], color=style["color"], linewidth=1.2)
             left.plot(e.value, y, marker, **style, zorder=3)
             table.append(["dialogue success", m.label, c, e.value, e.low, e.high])
+            if c in m.goals_only:  # under the condition's mark where the two meet
+                left.plot(m.goals_only[c], y, **TICK, zorder=2.5)
+                table.append(["goals-only success", m.label, c, m.goals_only[c], "", ""])
         for j, name in enumerate(names):
             e = m.contrasts[name]
             y = j - 0.25 + 0.5 * i / max(n - 1, 1)
@@ -185,6 +209,9 @@ def figure(results: Sequence[ModelResult], out_dir: Path) -> None:
             right.plot(e.value, y, MARKERS[i % len(MARKERS)], color=fg.INK, markersize=5,
                        markerfacecolor=fg.INK if e.low > 0 else "white", markeredgewidth=1.2)
             table.append(["contrast", m.label, name, e.value, e.low, e.high])
+    for ax, groups in ((left, n), (right, len(names))):
+        for b in range(1, groups):
+            ax.axhline(b - 0.5, color=fg.INK_2, linewidth=0.6, alpha=0.4)
     left.set_yticks(range(n), [m.label for m in results])
     left.set_ylim(n - 0.5, -0.5)
     left.set_xlim(-0.03, 1)
@@ -192,7 +219,11 @@ def figure(results: Sequence[ModelResult], out_dir: Path) -> None:
     left.set_title("Dialogue success", loc="left")
     fg._grid(left, "x")
     handles = [left.plot([], [], _style(c)[0], **_style(c)[1])[0] for c in conds]
-    labels = [fg.CONDITION_LABEL.get(c, "A+S: Direct + snapping") for c in conds]
+    labels = [fg.CONDITION_LABEL.get(c, _control_label(results)) for c in conds]
+    ticks = any(m.goals_only for m in results)
+    if ticks:
+        handles.append(left.plot([], [], **TICK)[0])
+        labels.append("if only goals counted")
     left.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.4, -0.2),
                 ncol=2, fontsize=7, handletextpad=0.3, columnspacing=0.8)
 
@@ -209,9 +240,12 @@ def figure(results: Sequence[ModelResult], out_dir: Path) -> None:
                  handletextpad=0.3, columnspacing=0.8)
     fig.tight_layout()
     fig.subplots_adjust(bottom=0.37, wspace=0.55)
-    fig.text(0.01, 0.0, "Filled contrast marks: interval above 0. H3: (A+C \u2212 A) \u2212 "
-             "(B \u2212 B0). Room-clustered bootstrap, 10,000 resamples; A+S is exploratory.",
-             color=fg.INK_2, fontsize=7)
+    note = ("Filled contrast marks: interval above 0. H3: (A+C \u2212 A) \u2212 (B \u2212 B0). "
+            "Room-clustered bootstrap, 10,000 resamples; A+S is exploratory.")
+    if ticks:
+        note = ("Grey tick: dialogue success if each turn only had to meet its own goals.\n"
+                + note)
+    fig.text(0.01, 0.0, note, color=fg.INK_2, fontsize=7, va="bottom")
     fg._save(fig, out_dir, "models", ["panel", "model", "quantity", "estimate", "ci_low",
                                       "ci_high"], table)
 
