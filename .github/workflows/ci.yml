@@ -1,0 +1,49 @@
+# Checks of every pull request and every push to develop: the same commands as before a commit.
+# Offline: the tests use the fake model and the committed call cache; no secret is used.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - run: uv sync --frozen
+      - run: uv run ruff check
+      - run: uv run pytest -q
+      - name: Gold is satisfiable
+        run: uv run python -m c5.evaluate check-gold --tasks-dir tasks
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: node node_modules/typescript/bin/tsc --noEmit
+      - run: pnpm lint

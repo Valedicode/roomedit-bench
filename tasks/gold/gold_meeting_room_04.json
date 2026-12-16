@@ -1,0 +1,136 @@
+{
+  "dialogue_id": "meeting_room_04",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "+plant@0"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+plant@0",
+          "anchor": null
+        },
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+plant@0",
+          "anchor": "meeting_table_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "+plant@0"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+plant@0",
+          "anchor": "tv_stand_1"
+        }
+      ],
+      "ends": [
+        "c2"
+      ]
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "cabinet_1"
+      ],
+      "constraints": [
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "against_wall",
+          "subject": "cabinet_1",
+          "anchor": "south"
+        },
+        {
+          "id": "c5",
+          "kind": "forbid",
+          "predicate": "near",
+          "subject": "cabinet_1",
+          "anchor": "tv_stand_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "+plant@3"
+      ],
+      "constraints": [
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+plant@3",
+          "anchor": null
+        },
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+plant@3",
+          "anchor": "cabinet_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "+plant@3"
+      ],
+      "constraints": [
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+plant@3",
+          "anchor": "tv_stand_1"
+        }
+      ],
+      "ends": [
+        "c7"
+      ]
+    },
+    {
+      "turn_idx": 5,
+      "targets": [
+        "plant_1",
+        "+plant@3"
+      ],
+      "constraints": [
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "plant_1",
+          "anchor": null
+        },
+        {
+          "id": "c10",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "+plant@3",
+          "anchor": "plant_1"
+        }
+      ],
+      "ends": [
+        "c8"
+      ]
+    }
+  ]
+}

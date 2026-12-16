@@ -1,0 +1,31 @@
+item,q1_instruction,q2_earlier,q3_physical,q4_overall,note
+H01,yes,na,yes,yes,Cabinet slid into the NW corner and was turned so its back is on the west wall; acceptable reading of push against
+H02,yes,yes,yes,yes,Chair is next to the toy box but was turned to face the south wall flush; odd but orientation was not asked for
+H03,no,na,yes,no,Bench only slid along the north wall: 1.6 m across the hall and shifted ~0.5 m east of the console table with the stool right between them
+H04,yes,na,yes,yes,Instruction 1 placement is replaced (instead) so nothing earlier to keep; chair touches lamp 1 but does not overlap it
+H05,yes,yes,yes,yes,Plant is on the far side of the lamp ~0.5 m from the bed; the lamp is 0.15 m from the bed so this is as far as next to the lamp allows
+H06,yes,no,no,no,Lamp 1 is beside lamp 2 but overlaps armchair 2; shelf 3 was dragged along (overlapping lamp 1) and the round table and armchair 1 were moved without being asked
+H07,no,na,no,no,New chair is diagonal to chair 1 rather than in front of it; it overlaps the desk and crowds the south door
+H08,no,na,yes,no,Round table ends up ~1.2 m north-east of the wardrobe next to the bed; not on the wardrobe's east side
+H09,yes,yes,yes,yes,Lamp went ~4 m to the north-east corner; maximal but still fits a lot further and it stays on the east wall
+H10,yes,yes,yes,yes,Instruction 4 changed nothing so the last change was instruction 3; lamp restored exactly
+H11,no,yes,yes,no,Borderline: chair moved ~0.6 m and is now 0.25 m from the east wall and 0.65 m from the counter; more than a bit
+H12,yes,yes,yes,yes,Borderline: side table sits at the armchair's side 0.3 m away and 0.66 m from the coffee table that is in front of the armchair
+H13,yes,yes,yes,yes,
+H14,yes,yes,yes,yes,The corner itself is taken by the lamp and nightstand; plant placed right beside them ~0.45 m from both walls
+H15,yes,yes,yes,yes,Positions swapped; each chair kept its own facing so the orientations differ a little from before
+H16,yes,yes,no,yes,Room not fine only because chair 2 from instruction 1 still overlaps the desk and sticks through the east wall; pre-existing and not caused by this edit
+H17,no,yes,yes,no,Chair is in front of the desk but faces away from it (back to the desk and the bench 0.2 m ahead) so it cannot be used at the desk
+H18,yes,na,yes,yes,Bench is centred on the console table and faces it from across the hall (1.3 m); closer would crowd the west door; stool slightly in the way
+H19,yes,na,yes,yes,Hard to decide: instruction 2 changed nothing so the edit reverted instruction 1 (the last real change); read undo that as undo the last change
+H20,yes,na,yes,yes,Earlier add and undo cancel out; beanbag is wedged against the lamp and toy box but nothing overlaps
+H21,yes,yes,yes,yes,
+H22,yes,yes,yes,yes,Side table from instruction 1 sits mid east wall rather than in the NE corner but this turn leaves it unchanged
+H23,yes,na,yes,yes,Chairs swapped places but each kept its own facing so both now face sideways from the meeting table; minor
+H24,yes,yes,yes,yes,Borderline: shelf is 0.5 m from desk 1 on the only free stretch of the north wall (max possible ~0.7 m)
+H25,yes,na,yes,yes,Chair already touched the west wall; the edit turned it so its back is against the wall but it stays beside the shelf
+H26,no,no,yes,no,Chair moved 0.55 m west and only 0.1 m north; no longer against the east wall
+H27,yes,yes,yes,yes,
+H28,yes,yes,yes,yes,
+H29,yes,yes,yes,yes,Beanbag stays where it was although the lamp it was placed relative to has moved; that follows from this instruction
+H30,no,na,yes,no,Shelf is 0.48 m from the lamp and touching the round table; it reads as next to the table and not the lamp

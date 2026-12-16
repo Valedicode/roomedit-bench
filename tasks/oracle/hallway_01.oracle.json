@@ -1,0 +1,108 @@
+{
+  "dialogue_id": "hallway_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "stool_1",
+            "x": 3.75,
+            "z": 0.75,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "stool_1",
+            "relation": "beside",
+            "anchor": "bench_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_1",
+            "x": 4.75,
+            "z": 1.7,
+            "yaw_deg": 0.0
+          },
+          {
+            "id": "lamp_1",
+            "x": 0.45,
+            "z": 2.15,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_1",
+            "x": 5.05,
+            "z": 0.55,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_1",
+            "relation": "beside",
+            "anchor": "bench_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "console_table_1",
+            "x": 2.9,
+            "z": 0.6,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "console_table_1",
+            "relation": "near",
+            "anchor": "bench_1"
+          }
+        ]
+      }
+    }
+  ]
+}

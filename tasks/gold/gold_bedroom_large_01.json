@@ -1,0 +1,132 @@
+{
+  "dialogue_id": "bedroom_large_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "nightstand_2",
+        "nightstand_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "nightstand_2",
+          "anchor": "nightstand_1"
+        },
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "nightstand_1",
+          "anchor": "nightstand_2"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "nightstand_1"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "against_wall",
+          "subject": "nightstand_1",
+          "anchor": "west"
+        },
+        {
+          "id": "c4",
+          "kind": "forbid",
+          "predicate": "near",
+          "subject": "nightstand_1",
+          "anchor": "lamp_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "nightstand_1"
+      ],
+      "constraints": [
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "nightstand_1",
+          "anchor": "south"
+        },
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "nightstand_1",
+          "anchor": "east"
+        }
+      ],
+      "ends": [
+        "c3",
+        "c4"
+      ]
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "+lamp@3"
+      ],
+      "constraints": [
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+lamp@3",
+          "anchor": null
+        },
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+lamp@3",
+          "anchor": "south"
+        },
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+lamp@3",
+          "anchor": "east"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "plant_1",
+        "nightstand_2"
+      ],
+      "constraints": [
+        {
+          "id": "c10",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "plant_1",
+          "anchor": null
+        },
+        {
+          "id": "c11",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "nightstand_2",
+          "anchor": "dresser_1"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}

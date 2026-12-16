@@ -1,0 +1,82 @@
+{
+  "dialogue_id": "living_large_06",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_2",
+            "x": 3.3,
+            "z": 2.15,
+            "yaw_deg": 45.0
+          },
+          {
+            "id": "armchair_1",
+            "x": 1.5,
+            "z": 1.8,
+            "yaw_deg": 315.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [],
+        "adds": [],
+        "deletes": [
+          "armchair_2"
+        ],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_1",
+            "x": 3.8,
+            "z": 3.6,
+            "yaw_deg": 315.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "armchair_1",
+            "relation": "near",
+            "anchor": "lamp_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_1",
+            "x": 3.7,
+            "z": 3.6,
+            "yaw_deg": 110.8545
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "armchair_1",
+            "relation": "facing",
+            "anchor": "shelf_1"
+          }
+        ]
+      }
+    }
+  ]
+}

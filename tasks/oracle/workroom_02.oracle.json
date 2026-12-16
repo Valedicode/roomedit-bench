@@ -1,0 +1,88 @@
+{
+  "dialogue_id": "workroom_02",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "plant_1",
+            "category": null,
+            "relation": "near",
+            "anchor": "south",
+            "amount": null
+          },
+          {
+            "op": "move",
+            "obj": "plant_1",
+            "category": null,
+            "relation": "near",
+            "anchor": "east",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "actions": [
+          {
+            "op": "add",
+            "obj": "plant_2",
+            "category": "plant",
+            "relation": "beside",
+            "anchor": "sofa_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "actions": [
+          {
+            "op": "delete",
+            "obj": "lamp_1",
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "actions": [
+          {
+            "op": "nudge",
+            "obj": "chair_2",
+            "category": null,
+            "relation": "away_from",
+            "anchor": "desk_2",
+            "amount": 0.4
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    }
+  ]
+}

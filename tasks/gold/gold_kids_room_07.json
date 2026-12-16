@@ -1,0 +1,119 @@
+{
+  "dialogue_id": "kids_room_07",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "shelf_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "against_wall",
+          "subject": "shelf_1",
+          "anchor": "south"
+        },
+        {
+          "id": "c2",
+          "kind": "forbid",
+          "predicate": "near",
+          "subject": "shelf_1",
+          "anchor": "toy_box_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "chair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "chair_1",
+          "anchor": "beanbag_1"
+        },
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "chair_1",
+          "anchor": "beanbag_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [],
+      "constraints": [],
+      "ends": [],
+      "undoes": 1
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "plant_1",
+        "chair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "plant_1",
+          "anchor": null
+        },
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "chair_1",
+          "anchor": "toy_box_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "+lamp@4"
+      ],
+      "constraints": [
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+lamp@4",
+          "anchor": null
+        },
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+lamp@4",
+          "anchor": "north"
+        },
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+lamp@4",
+          "anchor": "east"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 5,
+      "targets": [],
+      "constraints": [],
+      "ends": [],
+      "undoes": 4
+    }
+  ]
+}

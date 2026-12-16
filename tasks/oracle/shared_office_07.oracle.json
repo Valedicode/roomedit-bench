@@ -1,0 +1,126 @@
+{
+  "dialogue_id": "shared_office_07",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_4",
+            "x": 1.2,
+            "z": 2.05,
+            "yaw_deg": 300.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_4",
+            "relation": "beside",
+            "anchor": "lamp_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "lamp_2",
+            "category": "lamp",
+            "x": 1.4,
+            "z": 2.45,
+            "yaw_deg": 0.0,
+            "width": 0.3,
+            "depth": 0.3
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_2",
+            "relation": "beside",
+            "anchor": "chair_4"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_3",
+            "x": 0.85,
+            "z": 1.4,
+            "yaw_deg": 0.0
+          },
+          {
+            "id": "chair_2",
+            "x": 0.75,
+            "z": 2.5,
+            "yaw_deg": 150.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 5,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_1",
+            "x": 0.65,
+            "z": 2.9,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_1",
+            "relation": "near",
+            "anchor": "plant_1"
+          }
+        ]
+      }
+    }
+  ]
+}

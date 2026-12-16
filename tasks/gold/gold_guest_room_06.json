@@ -1,0 +1,127 @@
+{
+  "dialogue_id": "guest_room_06",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "armchair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "armchair_1",
+          "anchor": "lamp_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "+chair@1"
+      ],
+      "constraints": [
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+chair@1",
+          "anchor": null
+        },
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "in_front_of",
+          "subject": "+chair@1",
+          "anchor": "desk_1"
+        },
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+chair@1",
+          "anchor": "desk_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "+chair@1"
+      ],
+      "constraints": [
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+chair@1",
+          "anchor": "lamp_1"
+        }
+      ],
+      "ends": [
+        "c3",
+        "c4"
+      ]
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "+chair@1"
+      ],
+      "constraints": [
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+chair@1",
+          "anchor": "desk_1"
+        }
+      ],
+      "ends": [
+        "c5"
+      ]
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "+plant@4"
+      ],
+      "constraints": [
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+plant@4",
+          "anchor": null
+        },
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "+plant@4",
+          "anchor": "+chair@1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 5,
+      "targets": [
+        "plant_1"
+      ],
+      "constraints": [
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "plant_1",
+          "anchor": "+chair@1"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}

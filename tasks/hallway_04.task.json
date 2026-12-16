@@ -1,0 +1,155 @@
+{
+  "room": {
+    "id": "hallway",
+    "width": 6.0,
+    "depth": 2.4,
+    "doors": [
+      {
+        "id": "door_1",
+        "wall": "west",
+        "offset": 1.2,
+        "width": 0.9
+      },
+      {
+        "id": "door_2",
+        "wall": "east",
+        "offset": 1.2,
+        "width": 0.9
+      },
+      {
+        "id": "door_3",
+        "wall": "south",
+        "offset": 3.0,
+        "width": 0.9
+      }
+    ]
+  },
+  "scene": {
+    "room_id": "hallway",
+    "objects": [
+      {
+        "id": "bench_1",
+        "category": "bench",
+        "x": 2.0,
+        "z": 0.25,
+        "yaw_deg": 0.0,
+        "width": 1.2,
+        "depth": 0.4
+      },
+      {
+        "id": "shoe_rack_1",
+        "category": "shoe_rack",
+        "x": 4.1,
+        "z": 0.2,
+        "yaw_deg": 0.0,
+        "width": 0.9,
+        "depth": 0.35
+      },
+      {
+        "id": "console_table_1",
+        "category": "console_table",
+        "x": 5.45,
+        "z": 2.2,
+        "yaw_deg": 180.0,
+        "width": 1.0,
+        "depth": 0.35
+      },
+      {
+        "id": "coat_stand_1",
+        "category": "coat_stand",
+        "x": 5.4,
+        "z": 0.45,
+        "yaw_deg": 0.0,
+        "width": 0.45,
+        "depth": 0.45
+      },
+      {
+        "id": "plant_1",
+        "category": "plant",
+        "x": 0.35,
+        "z": 2.1,
+        "yaw_deg": 0.0,
+        "width": 0.4,
+        "depth": 0.4
+      },
+      {
+        "id": "stool_1",
+        "category": "stool",
+        "x": 4.45,
+        "z": 2.2,
+        "yaw_deg": 0.0,
+        "width": 0.4,
+        "depth": 0.4
+      },
+      {
+        "id": "lamp_1",
+        "category": "lamp",
+        "x": 4.45,
+        "z": 1.7,
+        "yaw_deg": 0.0,
+        "width": 0.3,
+        "depth": 0.3
+      }
+    ],
+    "version": 0
+  },
+  "catalogue": [
+    {
+      "category": "chair",
+      "width": 0.5,
+      "depth": 0.5
+    },
+    {
+      "category": "lamp",
+      "width": 0.3,
+      "depth": 0.3
+    },
+    {
+      "category": "plant",
+      "width": 0.4,
+      "depth": 0.4
+    },
+    {
+      "category": "stool",
+      "width": 0.4,
+      "depth": 0.4
+    }
+  ],
+  "dialogue": {
+    "id": "hallway_04",
+    "room_id": "hallway",
+    "split": "test",
+    "turns": [
+      {
+        "idx": 0,
+        "text": "Swap the plant and the lamp.",
+        "type": "swap"
+      },
+      {
+        "idx": 1,
+        "text": "Move the shoe rack to the west side of the bench.",
+        "type": "simple"
+      },
+      {
+        "idx": 2,
+        "text": "Undo that, please.",
+        "type": "undo"
+      },
+      {
+        "idx": 3,
+        "text": "Add a chair near the console table.",
+        "type": "add"
+      },
+      {
+        "idx": 4,
+        "text": "Put the chair near the shoe rack, facing it.",
+        "type": "constraint"
+      },
+      {
+        "idx": 5,
+        "text": "Put the bench in front of the console table, facing it.",
+        "type": "constraint"
+      }
+    ]
+  }
+}

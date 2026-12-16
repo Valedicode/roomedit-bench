@@ -1,0 +1,127 @@
+{
+  "dialogue_id": "hallway_06",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_1",
+            "x": 0.6,
+            "z": 1.9,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "plant_1"
+        ],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "stool_2",
+            "category": "stool",
+            "x": 5.1,
+            "z": 0.55,
+            "yaw_deg": 0.0,
+            "width": 0.4,
+            "depth": 0.4
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "stool_2",
+            "relation": "near",
+            "anchor": "coat_stand_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "lamp_2",
+            "category": "lamp",
+            "x": 0.15,
+            "z": 0.15,
+            "yaw_deg": 0.0,
+            "width": 0.3,
+            "depth": 0.3
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_2",
+            "relation": "near",
+            "anchor": "north"
+          },
+          {
+            "subject": "lamp_2",
+            "relation": "near",
+            "anchor": "west"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_2",
+            "x": 0.15,
+            "z": 1.8,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_2",
+            "relation": "near",
+            "anchor": "south"
+          },
+          {
+            "subject": "lamp_2",
+            "relation": "near",
+            "anchor": "west"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_2",
+            "x": 0.15,
+            "z": 1.7,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_2",
+            "relation": "away_from",
+            "anchor": "south"
+          }
+        ]
+      }
+    }
+  ]
+}

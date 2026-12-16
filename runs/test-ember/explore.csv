@@ -1,0 +1,125 @@
+model,analysis,quantity,estimate,ci_low,ci_high,supported,n,n_rooms,seed,n01,n10,p_value,note
+meta/muse-ember,exploratory,collision > 0 cm: dialogue success A,0.40170940170940167,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 0 cm: turn success A,0.7105045492142266,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 0 cm: dialogue success A+C,0.5299145299145298,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 0 cm: turn success A+C,0.8072787427626137,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 0 cm: dialogue success B0,0.2863247863247863,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 0 cm: turn success B0,0.652605459057072,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 0 cm: dialogue success B,0.358974358974359,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 0 cm: turn success B,0.6807278742762614,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 0 cm: H1: B0 - A,-0.1153846153846154,-0.23474178403755866,0.005196078431371571,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 0 cm: H2: A+C - A,0.12820512820512822,0.08333333333333333,0.17670834854569792,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 0 cm: H2: B - B0,0.07264957264957266,0.031531531531531536,0.12346025801081975,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 0 cm: H3: (A+C - A) - (B - B0),0.05555555555555555,0.011762985896112849,0.09411764705882353,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 1 cm: dialogue success A,0.48717948717948717,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 1 cm: turn success A,0.8072787427626137,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 1 cm: dialogue success A+C,0.6367521367521367,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 1 cm: turn success A+C,0.9123242349048801,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 1 cm: dialogue success B0,0.48717948717948717,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 1 cm: turn success B0,0.8329197684036392,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 1 cm: dialogue success B,0.5726495726495726,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 1 cm: turn success B,0.869313482216708,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 1 cm: H1: B0 - A,7.11681426041767e-18,-0.1385281385281385,0.15080158730158721,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 1 cm: H2: A+C - A,0.14957264957264957,0.09210526315789473,0.2153846153846154,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 1 cm: H2: B - B0,0.08547008547008547,0.04888888888888889,0.13158165475416933,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 1 cm: H3: (A+C - A) - (B - B0),0.0641025641025641,0.004063816240572049,0.125,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 2 cm: dialogue success A,0.4914529914529915,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 2 cm: turn success A,0.8081058726220015,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 2 cm: dialogue success A+C,0.641025641025641,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 2 cm: turn success A+C,0.9148056244830437,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 2 cm: dialogue success B0,0.5897435897435898,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 2 cm: turn success B0,0.8618693134822166,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 2 cm: dialogue success B,0.6752136752136751,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 2 cm: turn success B,0.901571546732837,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 2 cm: H1: B0 - A,0.09829059829059832,-0.018264840182648397,0.23207390359289087,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 2 cm: H2: A+C - A,0.1495726495726496,0.09210526315789473,0.2153846153846154,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 2 cm: H2: B - B0,0.08547008547008547,0.04888888888888889,0.13158165475416933,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 2 cm: H3: (A+C - A) - (B - B0),0.0641025641025641,0.004063816240572049,0.125,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 5 cm: dialogue success A,0.4957264957264957,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 5 cm: turn success A,0.8097601323407775,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 5 cm: dialogue success A+C,0.641025641025641,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 5 cm: turn success A+C,0.9148056244830437,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 5 cm: dialogue success B0,0.5897435897435898,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 5 cm: turn success B0,0.8618693134822166,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 5 cm: dialogue success B,0.6752136752136751,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 5 cm: turn success B,0.901571546732837,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 5 cm: H1: B0 - A,0.094017094017094,-0.025002240143369155,0.22943722943722944,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 5 cm: H2: A+C - A,0.1452991452991453,0.0873015873015873,0.21212121212121213,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 5 cm: H2: B - B0,0.08547008547008547,0.04888888888888889,0.13158165475416933,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 5 cm: H3: (A+C - A) - (B - B0),0.05982905982905983,-5.923189866513656e-18,0.12206572769953053,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 10 cm: dialogue success A,0.5,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 10 cm: turn success A,0.8130686517783291,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 10 cm: dialogue success A+C,0.641025641025641,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 10 cm: turn success A+C,0.9148056244830437,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 10 cm: dialogue success B0,0.5897435897435898,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 10 cm: turn success B0,0.8618693134822166,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 10 cm: dialogue success B,0.6752136752136751,,,,78,,,,,,
+meta/muse-ember,exploratory,collision > 10 cm: turn success B,0.901571546732837,,,,,,,,,,
+meta/muse-ember,exploratory,collision > 10 cm: H1: B0 - A,0.08974358974358974,-0.032530362340660354,0.22765297389815992,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 10 cm: H2: A+C - A,0.14102564102564102,0.0787037037037037,0.21025641025641023,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 10 cm: H2: B - B0,0.08547008547008547,0.04888888888888889,0.13158165475416933,,78,12,,,,,
+meta/muse-ember,exploratory,collision > 10 cm: H3: (A+C - A) - (B - B0),0.055555555555555566,-0.00900900900900901,0.12083333333333335,,78,12,,,,,
+meta/muse-ember,exploratory,room level: H1: B0 - A,0.08085317460317461,-0.06196703357598608,0.22367338278233528,,,12,,,,0.2548828125,t-interval over room means; exact sign-flip p
+meta/muse-ember,exploratory,room level: H2: A+C - A,0.1334325396825397,0.05788861659975626,0.20897646276532317,,,12,,,,0.001953125,t-interval over room means; exact sign-flip p
+meta/muse-ember,exploratory,room level: H2: B - B0,0.08531746031746033,0.03896065478454559,0.13167426585037506,,,12,,,,0.001953125,t-interval over room means; exact sign-flip p
+meta/muse-ember,exploratory,room level: H3: (A+C - A) - (B - B0),0.04811507936507936,-0.02929906088305155,0.12552921961321029,,,12,,,,0.20703125,t-interval over room means; exact sign-flip p
+meta/muse-ember,exploratory,goals only: dialogue success A,0.7478632478632478,,,,78,,,,,,
+meta/muse-ember,exploratory,goals only: turn success A,0.9454094292803971,,,,,,,,,,
+meta/muse-ember,exploratory,goals only: dialogue success A+C,0.7350427350427349,,,,78,,,,,,
+meta/muse-ember,exploratory,goals only: turn success A+C,0.9454094292803971,,,,,,,,,,
+meta/muse-ember,exploratory,goals only: dialogue success B0,0.6837606837606837,,,,78,,,,,,
+meta/muse-ember,exploratory,goals only: turn success B0,0.9048800661703889,,,,,,,,,,
+meta/muse-ember,exploratory,goals only: dialogue success B,0.782051282051282,,,,78,,,,,,
+meta/muse-ember,exploratory,goals only: turn success B,0.9454094292803971,,,,,,,,,,
+meta/muse-ember,exploratory,goals only: H1: B0 - A,-0.06410256410256408,-0.19047619047619044,0.06837606837606838,,78,12,,,,,
+meta/muse-ember,exploratory,goals only: H2: A+C - A,-0.012820512820512824,-0.04119850187265918,0.01731601731601732,,78,12,,,,,
+meta/muse-ember,exploratory,goals only: H2: B - B0,0.0982905982905983,0.053763440860215055,0.15982191780821914,,78,12,,,,,
+meta/muse-ember,exploratory,goals only: H3: (A+C - A) - (B - B0),-0.11111111111111113,-0.17073170731707318,-0.0641025641025641,,78,12,,,,,
+meta/muse-ember,exploratory,first failure A: physical,0.453781512605042,,,,54,,,,,,of 119 failed dialogue runs
+meta/muse-ember,exploratory,first failure A: goal,0.31092436974789917,,,,37,,,,,,of 119 failed dialogue runs
+meta/muse-ember,exploratory,first failure A: standing,0.11764705882352941,,,,14,,,,,,of 119 failed dialogue runs
+meta/muse-ember,exploratory,first failure A: goal+physical,0.05042016806722689,,,,6,,,,,,of 119 failed dialogue runs
+meta/muse-ember,exploratory,first failure A: goal+standing,0.04201680672268908,,,,5,,,,,,of 119 failed dialogue runs
+meta/muse-ember,exploratory,first failure A: goal+standing+physical,0.01680672268907563,,,,2,,,,,,of 119 failed dialogue runs
+meta/muse-ember,exploratory,first failure A: standing+physical,0.008403361344537815,,,,1,,,,,,of 119 failed dialogue runs
+meta/muse-ember,exploratory,first failure A+C: goal,0.6547619047619048,,,,55,,,,,,of 84 failed dialogue runs
+meta/muse-ember,exploratory,first failure A+C: standing,0.2619047619047619,,,,22,,,,,,of 84 failed dialogue runs
+meta/muse-ember,exploratory,first failure A+C: goal+standing,0.05952380952380952,,,,5,,,,,,of 84 failed dialogue runs
+meta/muse-ember,exploratory,first failure A+C: goal+physical,0.011904761904761904,,,,1,,,,,,of 84 failed dialogue runs
+meta/muse-ember,exploratory,first failure A+C: physical,0.011904761904761904,,,,1,,,,,,of 84 failed dialogue runs
+meta/muse-ember,exploratory,first failure B0: goal,0.75,,,,72,,,,,,of 96 failed dialogue runs
+meta/muse-ember,exploratory,first failure B0: standing,0.25,,,,24,,,,,,of 96 failed dialogue runs
+meta/muse-ember,exploratory,first failure B: goal,0.6447368421052632,,,,49,,,,,,of 76 failed dialogue runs
+meta/muse-ember,exploratory,first failure B: standing,0.35526315789473684,,,,27,,,,,,of 76 failed dialogue runs
+meta/muse-ember,exploratory,new failures only: turn success A,0.8676592224979323,,,,1209,,,,,,
+meta/muse-ember,exploratory,new failures only: turns failing only on carried-over failures A,0.05955334987593052,,,,72,,,,,,of 1209 turns
+meta/muse-ember,exploratory,new failures only: turn success A+C,0.9222497932175351,,,,1209,,,,,,
+meta/muse-ember,exploratory,new failures only: turns failing only on carried-over failures A+C,0.007444168734491315,,,,9,,,,,,of 1209 turns
+meta/muse-ember,exploratory,new failures only: turn success B0,0.8800661703887509,,,,1209,,,,,,
+meta/muse-ember,exploratory,new failures only: turns failing only on carried-over failures B0,0.018196856906534328,,,,22,,,,,,of 1209 turns
+meta/muse-ember,exploratory,new failures only: turn success B,0.9197684036393713,,,,1209,,,,,,
+meta/muse-ember,exploratory,new failures only: turns failing only on carried-over failures B,0.018196856906534328,,,,22,,,,,,of 1209 turns
+meta/muse-ember,exploratory,per seed: dialogue success A,0.5,,,,78,,1,,,,
+meta/muse-ember,exploratory,per seed: dialogue success A+C,0.6410256410256411,,,,78,,1,,,,
+meta/muse-ember,exploratory,per seed: dialogue success B0,0.5897435897435898,,,,78,,1,,,,
+meta/muse-ember,exploratory,per seed: dialogue success B,0.6923076923076923,,,,78,,1,,,,
+meta/muse-ember,exploratory,per seed: H1: B0 - A,0.08974358974358976,,,,78,,1,,,,
+meta/muse-ember,exploratory,per seed: H2: A+C - A,0.14102564102564108,,,,78,,1,,,,
+meta/muse-ember,exploratory,per seed: H2: B - B0,0.10256410256410253,,,,78,,1,,,,
+meta/muse-ember,exploratory,per seed: H3: (A+C - A) - (B - B0),0.03846153846153855,,,,78,,1,,,,
+meta/muse-ember,exploratory,per seed: dialogue success A,0.47435897435897434,,,,78,,2,,,,
+meta/muse-ember,exploratory,per seed: dialogue success A+C,0.6153846153846154,,,,78,,2,,,,
+meta/muse-ember,exploratory,per seed: dialogue success B0,0.5897435897435898,,,,78,,2,,,,
+meta/muse-ember,exploratory,per seed: dialogue success B,0.6794871794871795,,,,78,,2,,,,
+meta/muse-ember,exploratory,per seed: H1: B0 - A,0.11538461538461542,,,,78,,2,,,,
+meta/muse-ember,exploratory,per seed: H2: A+C - A,0.14102564102564108,,,,78,,2,,,,
+meta/muse-ember,exploratory,per seed: H2: B - B0,0.08974358974358976,,,,78,,2,,,,
+meta/muse-ember,exploratory,per seed: H3: (A+C - A) - (B - B0),0.05128205128205132,,,,78,,2,,,,
+meta/muse-ember,exploratory,per seed: dialogue success A,0.5,,,,78,,3,,,,
+meta/muse-ember,exploratory,per seed: dialogue success A+C,0.6666666666666666,,,,78,,3,,,,
+meta/muse-ember,exploratory,per seed: dialogue success B0,0.5897435897435898,,,,78,,3,,,,
+meta/muse-ember,exploratory,per seed: dialogue success B,0.6538461538461539,,,,78,,3,,,,
+meta/muse-ember,exploratory,per seed: H1: B0 - A,0.08974358974358976,,,,78,,3,,,,
+meta/muse-ember,exploratory,per seed: H2: A+C - A,0.16666666666666663,,,,78,,3,,,,
+meta/muse-ember,exploratory,per seed: H2: B - B0,0.0641025641025641,,,,78,,3,,,,
+meta/muse-ember,exploratory,per seed: H3: (A+C - A) - (B - B0),0.10256410256410253,,,,78,,3,,,,

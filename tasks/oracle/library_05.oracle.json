@@ -1,0 +1,96 @@
+{
+  "dialogue_id": "library_05",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "shelf_3",
+            "x": 3.5,
+            "z": 2.1,
+            "yaw_deg": 90.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "shelf_3",
+            "relation": "beside",
+            "anchor": "desk_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "shelf_3",
+            "x": 2.95,
+            "z": 3.25,
+            "yaw_deg": 90.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "shelf_3",
+            "relation": "near",
+            "anchor": "lamp_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_1",
+            "x": 3.4,
+            "z": 2.25,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_1",
+            "relation": "beside",
+            "anchor": "lamp_2"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "plant_2",
+            "category": "plant",
+            "x": 3.75,
+            "z": 2.25,
+            "yaw_deg": 0.0,
+            "width": 0.4,
+            "depth": 0.4
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_2",
+            "relation": "near",
+            "anchor": "lamp_1"
+          }
+        ]
+      }
+    }
+  ]
+}

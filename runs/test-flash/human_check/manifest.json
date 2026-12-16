@@ -1,0 +1,12 @@
+{
+  "run": "test-flash",
+  "n": 30,
+  "seed": 2026,
+  "strata": "condition x evaluator turn success",
+  "questions": {
+    "q1_instruction": "Did the edit do what this instruction asked?",
+    "q2_earlier": "Is everything that earlier instructions set up still in place (unless this instruction changes it)?",
+    "q3_physical": "Is the room physically fine: nothing overlapping, everything inside the room, the door paths free?",
+    "q4_overall": "Overall, did this turn succeed?"
+  }
+}

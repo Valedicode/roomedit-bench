@@ -1,0 +1,80 @@
+{
+  "dialogue_id": "workroom_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "chair_2",
+            "category": null,
+            "relation": "beside",
+            "anchor": "sofa_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "actions": [
+          {
+            "op": "rotate",
+            "obj": "chair_2",
+            "category": null,
+            "relation": "facing",
+            "anchor": "armchair_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "actions": [
+          {
+            "op": "add",
+            "obj": "lamp_2",
+            "category": "lamp",
+            "relation": "beside",
+            "anchor": "desk_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "lamp_2",
+            "category": null,
+            "relation": "beside",
+            "anchor": "cabinet_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "actions": [
+          {
+            "op": "swap",
+            "obj": "chair_1",
+            "category": null,
+            "relation": null,
+            "anchor": "chair_2",
+            "amount": null
+          }
+        ]
+      }
+    }
+  ]
+}

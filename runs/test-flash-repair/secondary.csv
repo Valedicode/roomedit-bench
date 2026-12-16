@@ -1,0 +1,22 @@
+model,condition,metric,value,count
+deepseek/deepseek-v4-flash-0731,A+S,all_goal,0.876758,1209 turns
+deepseek/deepseek-v4-flash-0731,A+S,gf,0.906672,1209 turns
+deepseek/deepseek-v4-flash-0731,A+S,pr,0.971285,765 turns
+deepseek/deepseek-v4-flash-0731,A+S,ucr,0.00132564,1098 turns
+deepseek/deepseek-v4-flash-0731,A+S,untargeted_displacement_m,0.00358179,1098 turns
+deepseek/deepseek-v4-flash-0731,A+S,retention_final,0.962963,676/702
+deepseek/deepseek-v4-flash-0731,A+S,invalid_any,0,1209 turns
+deepseek/deepseek-v4-flash-0731,A+S,invalid_collision,0,1209 turns
+deepseek/deepseek-v4-flash-0731,A+S,invalid_bounds,0,1209 turns
+deepseek/deepseek-v4-flash-0731,A+S,invalid_door,0,1209 turns
+deepseek/deepseek-v4-flash-0731,A+S,reference_accuracy,0.970238,168 turns
+deepseek/deepseek-v4-flash-0731,A+S,turns_to_first_failure,3.65812,234 dialogues
+deepseek/deepseek-v4-flash-0731,A+S,calls_to_success,1.00097,1031 turns
+deepseek/deepseek-v4-flash-0731,A+S,parse_failure_rate,0.000826446,1210 calls
+deepseek/deepseek-v4-flash-0731,A+S,no_op_turns,0,1209 turns
+deepseek/deepseek-v4-flash-0731,A+S,calls_per_turn,1.00083,1209 turns
+deepseek/deepseek-v4-flash-0731,A+S,prompt_tokens_per_turn,2564.06,1209 turns
+deepseek/deepseek-v4-flash-0731,A+S,completion_tokens_per_turn,5268.49,1209 turns
+deepseek/deepseek-v4-flash-0731,A+S,latency_s_per_turn,62.2808,1209 turns
+deepseek/deepseek-v4-flash-0731,A+S,cost_usd_per_turn,0.00109699,1209 turns
+deepseek/deepseek-v4-flash-0731,A+S,cost_usd_total,1.32626,1209 turns

@@ -1,0 +1,93 @@
+{
+  "dialogue_id": "meeting_room_02",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_2",
+            "x": 2.05,
+            "z": 0.7,
+            "yaw_deg": 315.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_2",
+            "relation": "beside",
+            "anchor": "chair_3"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_2",
+            "x": 2.05,
+            "z": 0.3,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_2",
+            "relation": "against_wall",
+            "anchor": "north"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_2",
+            "x": 1.55,
+            "z": 3.1,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_2",
+            "relation": "beside",
+            "anchor": "tv_stand_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_2",
+            "x": 1.55,
+            "z": 3.2,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_2",
+            "relation": "toward",
+            "anchor": "tv_stand_1"
+          }
+        ]
+      }
+    }
+  ]
+}

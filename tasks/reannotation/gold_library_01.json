@@ -1,0 +1,29 @@
+{
+  "dialogue_id": "library_01",
+  "turns": [
+    {"turn_idx": 0, "targets": ["lamp_1", "plant_1"],
+     "constraints": [
+       {"id": "c1", "kind": "edit", "predicate": "takes_place_of", "subject": "lamp_1", "anchor": "plant_1"},
+       {"id": "c2", "kind": "edit", "predicate": "takes_place_of", "subject": "plant_1", "anchor": "lamp_1"}
+     ]},
+    {"turn_idx": 1, "targets": ["lamp_1", "armchair_2"],
+     "constraints": [
+       {"id": "c3", "kind": "edit", "predicate": "absent", "subject": "lamp_1"},
+       {"id": "c4", "kind": "edit", "predicate": "beside", "subject": "armchair_2", "anchor": "shelf_3"}
+     ]},
+    {"turn_idx": 2, "targets": ["armchair_1"],
+     "constraints": [
+       {"id": "c5", "kind": "edit", "predicate": "beside", "subject": "armchair_1", "anchor": "armchair_2"},
+       {"id": "c6", "kind": "forbid", "predicate": "near", "subject": "armchair_1", "anchor": "shelf_2"}
+     ]},
+    {"turn_idx": 3, "targets": ["armchair_1"], "ends": ["c5"],
+     "constraints": [
+       {"id": "c7", "kind": "edit", "predicate": "against_wall", "subject": "armchair_1", "anchor": "west"}
+     ]},
+    {"turn_idx": 4, "targets": ["chair_1"],
+     "constraints": [
+       {"id": "c8", "kind": "edit", "predicate": "near", "subject": "chair_1", "anchor": "plant_1"},
+       {"id": "c9", "kind": "edit", "predicate": "facing", "subject": "chair_1", "anchor": "plant_1"}
+     ]}
+  ]
+}

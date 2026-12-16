@@ -1,0 +1,164 @@
+{
+  "room": {
+    "id": "shared_office",
+    "width": 5.0,
+    "depth": 4.0,
+    "doors": [
+      {
+        "id": "door_1",
+        "wall": "east",
+        "offset": 3.0,
+        "width": 0.9
+      }
+    ]
+  },
+  "scene": {
+    "room_id": "shared_office",
+    "objects": [
+      {
+        "id": "desk_1",
+        "category": "desk",
+        "x": 0.8,
+        "z": 0.35,
+        "yaw_deg": 0.0,
+        "width": 1.2,
+        "depth": 0.6
+      },
+      {
+        "id": "desk_2",
+        "category": "desk",
+        "x": 4.1,
+        "z": 0.3,
+        "yaw_deg": 0.0,
+        "width": 1.2,
+        "depth": 0.6
+      },
+      {
+        "id": "chair_1",
+        "category": "chair",
+        "x": 1.45,
+        "z": 1.45,
+        "yaw_deg": 210.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "chair_2",
+        "category": "chair",
+        "x": 4.55,
+        "z": 1.05,
+        "yaw_deg": 210.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "cabinet_1",
+        "category": "cabinet",
+        "x": 0.25,
+        "z": 2.05,
+        "yaw_deg": 90.0,
+        "width": 0.6,
+        "depth": 0.5
+      },
+      {
+        "id": "shelf_1",
+        "category": "shelf",
+        "x": 1.8,
+        "z": 3.8,
+        "yaw_deg": 180.0,
+        "width": 0.9,
+        "depth": 0.35
+      },
+      {
+        "id": "round_table_1",
+        "category": "round_table",
+        "x": 3.7,
+        "z": 3.3,
+        "yaw_deg": 0.0,
+        "width": 0.8,
+        "depth": 0.8
+      },
+      {
+        "id": "chair_3",
+        "category": "chair",
+        "x": 3.0,
+        "z": 2.8,
+        "yaw_deg": 60.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "chair_4",
+        "category": "chair",
+        "x": 3.7,
+        "z": 2.5,
+        "yaw_deg": 0.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "plant_1",
+        "category": "plant",
+        "x": 0.3,
+        "z": 3.45,
+        "yaw_deg": 0.0,
+        "width": 0.4,
+        "depth": 0.4
+      },
+      {
+        "id": "lamp_1",
+        "category": "lamp",
+        "x": 0.95,
+        "z": 2.45,
+        "yaw_deg": 0.0,
+        "width": 0.3,
+        "depth": 0.3
+      }
+    ],
+    "version": 0
+  },
+  "catalogue": [
+    {
+      "category": "chair",
+      "width": 0.5,
+      "depth": 0.5
+    },
+    {
+      "category": "lamp",
+      "width": 0.3,
+      "depth": 0.3
+    },
+    {
+      "category": "plant",
+      "width": 0.4,
+      "depth": 0.4
+    }
+  ],
+  "dialogue": {
+    "id": "shared_office_08",
+    "room_id": "shared_office",
+    "split": "test",
+    "turns": [
+      {
+        "idx": 0,
+        "text": "Move the chair closest to the south wall next to the chair closest to the west wall, but not in front of the cabinet.",
+        "type": "constraint"
+      },
+      {
+        "idx": 1,
+        "text": "Now turn it to face the cabinet.",
+        "type": "reference"
+      },
+      {
+        "idx": 2,
+        "text": "Actually, put it against the east wall instead.",
+        "type": "correction"
+      },
+      {
+        "idx": 3,
+        "text": "Actually, put it against the north wall instead.",
+        "type": "correction"
+      }
+    ]
+  }
+}

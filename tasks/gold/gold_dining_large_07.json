@@ -1,0 +1,125 @@
+{
+  "dialogue_id": "dining_large_07",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "lamp_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "lamp_1",
+          "anchor": null
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "chair_5"
+      ],
+      "constraints": [
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "against_wall",
+          "subject": "chair_5",
+          "anchor": "west"
+        },
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "chair_5",
+          "anchor": "plant_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "+chair@2"
+      ],
+      "constraints": [
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+chair@2",
+          "anchor": null
+        },
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "in_front_of",
+          "subject": "+chair@2",
+          "anchor": "sideboard_1"
+        },
+        {
+          "id": "c6",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+chair@2",
+          "anchor": "sideboard_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "+chair@2"
+      ],
+      "constraints": [
+        {
+          "id": "c7",
+          "kind": "edit",
+          "predicate": "against_wall",
+          "subject": "+chair@2",
+          "anchor": "south"
+        }
+      ],
+      "ends": [
+        "c5",
+        "c6"
+      ]
+    },
+    {
+      "turn_idx": 4,
+      "targets": [
+        "+chair@2"
+      ],
+      "constraints": [
+        {
+          "id": "c8",
+          "kind": "edit",
+          "predicate": "toward",
+          "subject": "+chair@2",
+          "anchor": "west"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 5,
+      "targets": [
+        "+chair@2"
+      ],
+      "constraints": [
+        {
+          "id": "c9",
+          "kind": "edit",
+          "predicate": "away_from",
+          "subject": "+chair@2",
+          "anchor": "west"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}

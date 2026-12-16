@@ -1,0 +1,78 @@
+{
+  "dialogue_id": "library_05",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "shelf_3"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "shelf_3",
+          "anchor": "desk_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "shelf_3"
+      ],
+      "constraints": [
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "shelf_3",
+          "anchor": "lamp_1"
+        }
+      ],
+      "ends": [
+        "c1"
+      ]
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "lamp_1"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "beside",
+          "subject": "lamp_1",
+          "anchor": "lamp_2"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "+plant@3"
+      ],
+      "constraints": [
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "exists",
+          "subject": "+plant@3",
+          "anchor": null
+        },
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "+plant@3",
+          "anchor": "lamp_1"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}

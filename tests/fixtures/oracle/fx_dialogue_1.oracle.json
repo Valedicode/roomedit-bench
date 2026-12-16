@@ -1,0 +1,20 @@
+{
+  "dialogue_id": "fx_dialogue_1",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {"actions": [{"op": "move", "obj": "chair_1", "category": null, "relation": "beside",
+                             "anchor": "desk_1", "amount": null}]}
+    },
+    {
+      "turn_idx": 1,
+      "reply": {"updates": [{"id": "chair_1", "x": 0.8, "z": 1.6, "yaw_deg": 180.0}], "adds": [],
+                "deletes": [], "intent": [{"subject": "chair_1", "relation": "facing", "anchor": "desk_1"}]}
+    },
+    {
+      "turn_idx": 2,
+      "reply": {"actions": [{"op": "undo", "obj": null, "category": null, "relation": null,
+                             "anchor": null, "amount": null}]}
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "dialogue_id": "bedroom_large_07",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_1",
+            "x": 3.75,
+            "z": 1.1,
+            "yaw_deg": 180.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_1",
+            "relation": "near",
+            "anchor": "nightstand_2"
+          },
+          {
+            "subject": "chair_1",
+            "relation": "facing",
+            "anchor": "nightstand_2"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_1",
+            "x": 1.25,
+            "z": 2.4,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "desk_1"
+        ],
+        "intent": [
+          {
+            "subject": "plant_1",
+            "relation": "beside",
+            "anchor": "bed_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_1",
+            "x": 1.25,
+            "z": 2.4,
+            "yaw_deg": 0.0
+          },
+          {
+            "id": "plant_1",
+            "x": 1.6,
+            "z": 0.6,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "plant_1",
+            "x": 3.8,
+            "z": 3.85,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_1",
+            "relation": "near",
+            "anchor": "south"
+          },
+          {
+            "subject": "plant_1",
+            "relation": "near",
+            "anchor": "east"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "nightstand_1",
+            "x": 1.05,
+            "z": 2.1,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "lamp_1"
+        ],
+        "intent": [
+          {
+            "subject": "nightstand_1",
+            "relation": "beside",
+            "anchor": "wardrobe_1"
+          }
+        ]
+      }
+    }
+  ]
+}

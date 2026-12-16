@@ -1,0 +1,36 @@
+model,analysis,quantity,estimate,ci_low,ci_high,supported,n,n_rooms,seed,n01,n10,p_value,note
+meta/muse-ember,descriptive,dialogue success A,0.4914529914529915,,,,78,12,,,,,
+meta/muse-ember,descriptive,turn success A,0.8081058726220015,,,,403,12,,,,,
+meta/muse-ember,descriptive,dialogue success A+C,0.641025641025641,,,,78,12,,,,,
+meta/muse-ember,descriptive,turn success A+C,0.9148056244830437,,,,403,12,,,,,
+meta/muse-ember,descriptive,dialogue success B0,0.5897435897435898,,,,78,12,,,,,
+meta/muse-ember,descriptive,turn success B0,0.8618693134822166,,,,403,12,,,,,
+meta/muse-ember,descriptive,dialogue success B,0.6752136752136751,,,,78,12,,,,,
+meta/muse-ember,descriptive,turn success B,0.901571546732837,,,,403,12,,,,,
+meta/muse-ember,confirmatory,H1: B0 - A,0.09829059829059832,-0.018264840182648397,0.23207390359289087,,78,12,,,,,
+meta/muse-ember,confirmatory,H2: A+C - A,0.1495726495726496,0.09210526315789473,0.2153846153846154,,78,12,,,,,
+meta/muse-ember,confirmatory,H2: B - B0,0.08547008547008547,0.04888888888888889,0.13158165475416933,,78,12,,,,,
+meta/muse-ember,confirmatory,H3: (A+C - A) - (B - B0),0.0641025641025641,0.004063816240572049,0.125,,78,12,,,,,
+meta/muse-ember,confirmatory,H1,,,,0,78,12,,,,,
+meta/muse-ember,confirmatory,H2,,,,1,78,12,,,,,
+meta/muse-ember,confirmatory,H3,,,,1,78,12,,,,,
+meta/muse-ember,sensitivity,H1: B0 - A,0.11711711711711711,-6.8375640246755194e-18,0.2521396396396396,,74,12,,,,,without the 4 hindsight dialogue(s) in this run
+meta/muse-ember,sensitivity,H2: A+C - A,0.15765765765765768,0.09836065573770493,0.22222222222222224,,74,12,,,,,without the 4 hindsight dialogue(s) in this run
+meta/muse-ember,sensitivity,H2: B - B0,0.0900900900900901,0.05092592592592593,0.13852813852813856,,74,12,,,,,without the 4 hindsight dialogue(s) in this run
+meta/muse-ember,sensitivity,H3: (A+C - A) - (B - B0),0.06756756756756757,0.004273504273504276,0.12916666666666665,,74,12,,,,,without the 4 hindsight dialogue(s) in this run
+meta/muse-ember,sensitivity,H1,,,,0,74,12,,,,,without the 4 hindsight dialogue(s) in this run
+meta/muse-ember,sensitivity,H2,,,,1,74,12,,,,,without the 4 hindsight dialogue(s) in this run
+meta/muse-ember,sensitivity,H3,,,,1,74,12,,,,,without the 4 hindsight dialogue(s) in this run
+meta/muse-ember,exploratory,"H4: B0 - A turn success on correction, undo and reference turns",0.12473118279569893,0.061032096719752064,0.1865828092243187,,155,12,,,,,
+meta/muse-ember,exploratory,H4: B0 - A turn success on other turns,0.009408602150537638,-0.06383046656340859,0.08400317460317457,,248,12,,,,,
+meta/muse-ember,exploratory,"H4: (B0 - A) on correction, undo and reference turns minus on other turns",0.1153225806451613,0.06178592813412949,0.1699272827458717,,403,12,,,,,
+meta/muse-ember,exploratory,H4: UCR(A) - UCR(B0),-0.00047600648693544846,-0.002231169092582135,0.001374731624141304,,366,12,,,,,mean over turns with non-targets
+meta/muse-ember,exploratory,McNemar: B0 vs A,,,,,78,,1,21,14,0.31050465907901525,n01: only B0 succeeds; n10: only A succeeds
+meta/muse-ember,exploratory,McNemar: B0 vs A,,,,,78,,2,24,15,0.19959086691960692,n01: only B0 succeeds; n10: only A succeeds
+meta/muse-ember,exploratory,McNemar: B0 vs A,,,,,78,,3,22,15,0.3240086000878364,n01: only B0 succeeds; n10: only A succeeds
+meta/muse-ember,exploratory,McNemar: A+C vs A,,,,,78,,1,11,0,0.0009765625,n01: only A+C succeeds; n10: only A succeeds
+meta/muse-ember,exploratory,McNemar: A+C vs A,,,,,78,,2,11,0,0.0009765625,n01: only A+C succeeds; n10: only A succeeds
+meta/muse-ember,exploratory,McNemar: A+C vs A,,,,,78,,3,13,0,0.000244140625,n01: only A+C succeeds; n10: only A succeeds
+meta/muse-ember,exploratory,McNemar: B vs B0,,,,,78,,1,8,0,0.0078125,n01: only B succeeds; n10: only B0 succeeds
+meta/muse-ember,exploratory,McNemar: B vs B0,,,,,78,,2,7,0,0.015625,n01: only B succeeds; n10: only B0 succeeds
+meta/muse-ember,exploratory,McNemar: B vs B0,,,,,78,,3,5,0,0.0625,n01: only B succeeds; n10: only B0 succeeds

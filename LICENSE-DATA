@@ -1,0 +1,17 @@
+The task set and the recorded runs of roomedit-bench, that is everything under tasks/ and
+runs/ (rooms, dialogues, gold constraint sets, model call cache, run logs, scores, tables
+and figures), are licensed under the Creative Commons Attribution 4.0 International
+License (CC BY 4.0).
+
+Copyright (c) 2026 Kevin Ha
+
+You may share and adapt this material for any purpose, including commercially, provided
+you give appropriate credit, link to the license and indicate if changes were made.
+
+Full license text: https://creativecommons.org/licenses/by/4.0/legalcode
+Summary: https://creativecommons.org/licenses/by/4.0/
+
+Model outputs in runs/ were produced by third-party models through OpenRouter; their use
+may also be subject to the respective model providers' terms.
+
+The code (everything else in this repository) is under the MIT License, see LICENSE.

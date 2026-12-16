@@ -1,0 +1,116 @@
+{
+  "dialogue_id": "meeting_room_06",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "plant_2",
+            "category": "plant",
+            "x": 5.25,
+            "z": 3.3,
+            "yaw_deg": 0.0,
+            "width": 0.4,
+            "depth": 0.4
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "plant_2",
+            "relation": "beside",
+            "anchor": "tv_stand_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_6",
+            "x": 0.3,
+            "z": 1.35,
+            "yaw_deg": 90.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_6",
+            "relation": "against_wall",
+            "anchor": "west"
+          },
+          {
+            "subject": "chair_6",
+            "relation": "facing",
+            "anchor": "chair_3"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_3",
+            "x": 5.4,
+            "z": 2.25,
+            "yaw_deg": 315.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_3",
+            "relation": "near",
+            "anchor": "plant_2"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_3",
+            "x": 3.65,
+            "z": 0.3,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_3",
+            "relation": "against_wall",
+            "anchor": "north"
+          }
+        ]
+      }
+    }
+  ]
+}

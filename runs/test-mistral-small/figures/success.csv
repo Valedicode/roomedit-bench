@@ -1,0 +1,9 @@
+measure,condition,estimate,ci_low,ci_high,n
+dialogue success,A,0.0000,0.0000,0.0000,78
+dialogue success,A+C,0.0000,0.0000,0.0000,78
+dialogue success,B0,0.0427,0.0000,0.0923,78
+dialogue success,B,0.0556,0.0000,0.1152,78
+turn success,A,0.0976,0.0674,0.1337,403
+turn success,A+C,0.1621,0.1268,0.2025,403
+turn success,B0,0.5153,0.4330,0.5949,403
+turn success,B,0.5269,0.4469,0.6027,403

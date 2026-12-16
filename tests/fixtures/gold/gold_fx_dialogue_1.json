@@ -1,0 +1,14 @@
+{
+  "dialogue_id": "fx_dialogue_1",
+  "turns": [
+    {"turn_idx": 0, "targets": ["chair_1"],
+     "constraints": [
+       {"id": "c1", "kind": "edit", "predicate": "beside", "subject": "chair_1", "anchor": "desk_1"}
+     ]},
+    {"turn_idx": 1, "targets": ["chair_1"],
+     "constraints": [
+       {"id": "c2", "kind": "edit", "predicate": "facing", "subject": "chair_1", "anchor": "desk_1"}
+     ]},
+    {"turn_idx": 2, "targets": ["chair_1"], "undoes": 1}
+  ]
+}

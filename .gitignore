@@ -9,6 +9,7 @@ docs/ai-log.md
 .impeccable/
 *.db-journal
 *.log
+.demo/
 
 # python
 __pycache__/
@@ -23,8 +24,10 @@ __pycache__/
 node_modules/
 web/.next/
 web/out/
+web/public/data/
 *.tsbuildinfo
 
 # os / editor
 .DS_Store
 Thumbs.db
+web/next-env.d.ts

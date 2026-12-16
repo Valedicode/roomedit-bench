@@ -1,0 +1,162 @@
+{
+  "room": {
+    "id": "guest_room",
+    "width": 4.2,
+    "depth": 4.0,
+    "doors": [
+      {
+        "id": "door_1",
+        "wall": "north",
+        "offset": 3.3,
+        "width": 0.9
+      },
+      {
+        "id": "door_2",
+        "wall": "east",
+        "offset": 3.0,
+        "width": 0.9
+      }
+    ]
+  },
+  "scene": {
+    "room_id": "guest_room",
+    "objects": [
+      {
+        "id": "bed_1",
+        "category": "bed",
+        "x": 1.05,
+        "z": 2.95,
+        "yaw_deg": 180.0,
+        "width": 1.6,
+        "depth": 2.0
+      },
+      {
+        "id": "nightstand_1",
+        "category": "nightstand",
+        "x": 2.55,
+        "z": 3.8,
+        "yaw_deg": 180.0,
+        "width": 0.45,
+        "depth": 0.4
+      },
+      {
+        "id": "wardrobe_1",
+        "category": "wardrobe",
+        "x": 0.35,
+        "z": 0.95,
+        "yaw_deg": 90.0,
+        "width": 1.0,
+        "depth": 0.6
+      },
+      {
+        "id": "desk_1",
+        "category": "desk",
+        "x": 1.6,
+        "z": 0.35,
+        "yaw_deg": 0.0,
+        "width": 1.2,
+        "depth": 0.6
+      },
+      {
+        "id": "chair_1",
+        "category": "chair",
+        "x": 1.4,
+        "z": 1.0,
+        "yaw_deg": 165.0,
+        "width": 0.5,
+        "depth": 0.5
+      },
+      {
+        "id": "armchair_1",
+        "category": "armchair",
+        "x": 3.45,
+        "z": 1.9,
+        "yaw_deg": 180.0,
+        "width": 0.85,
+        "depth": 0.85
+      },
+      {
+        "id": "bench_1",
+        "category": "bench",
+        "x": 1.0,
+        "z": 1.75,
+        "yaw_deg": 0.0,
+        "width": 1.2,
+        "depth": 0.4
+      },
+      {
+        "id": "plant_1",
+        "category": "plant",
+        "x": 0.65,
+        "z": 0.2,
+        "yaw_deg": 0.0,
+        "width": 0.4,
+        "depth": 0.4
+      },
+      {
+        "id": "lamp_1",
+        "category": "lamp",
+        "x": 2.1,
+        "z": 3.4,
+        "yaw_deg": 0.0,
+        "width": 0.3,
+        "depth": 0.3
+      }
+    ],
+    "version": 0
+  },
+  "catalogue": [
+    {
+      "category": "chair",
+      "width": 0.5,
+      "depth": 0.5
+    },
+    {
+      "category": "lamp",
+      "width": 0.3,
+      "depth": 0.3
+    },
+    {
+      "category": "plant",
+      "width": 0.4,
+      "depth": 0.4
+    }
+  ],
+  "dialogue": {
+    "id": "guest_room_05",
+    "room_id": "guest_room",
+    "split": "test",
+    "turns": [
+      {
+        "idx": 0,
+        "text": "Swap the plant and the lamp.",
+        "type": "swap"
+      },
+      {
+        "idx": 1,
+        "text": "Undo that, please.",
+        "type": "undo"
+      },
+      {
+        "idx": 2,
+        "text": "Remove the bench and move the nightstand next to the bed.",
+        "type": "delete"
+      },
+      {
+        "idx": 3,
+        "text": "Put the plant on the east side of the wardrobe.",
+        "type": "simple"
+      },
+      {
+        "idx": 4,
+        "text": "A bit closer to the south wall.",
+        "type": "correction"
+      },
+      {
+        "idx": 5,
+        "text": "Move the armchair next to the chair, but not in front of the desk.",
+        "type": "constraint"
+      }
+    ]
+  }
+}

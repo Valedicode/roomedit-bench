@@ -1,0 +1,75 @@
+{
+  "dialogue_id": "living_02",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "actions": [
+          {
+            "op": "swap",
+            "obj": "armchair_1",
+            "category": null,
+            "relation": null,
+            "anchor": "round_table_1",
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [],
+        "adds": [
+          {
+            "id": "lamp_1",
+            "category": "lamp",
+            "x": 3.75,
+            "z": 0.3,
+            "yaw_deg": 0,
+            "width": 0.3,
+            "depth": 0.3
+          }
+        ],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_1",
+            "relation": "near",
+            "anchor": "sofa_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "actions": [
+          {
+            "op": "move",
+            "obj": "armchair_1",
+            "category": null,
+            "relation": "against_wall",
+            "anchor": "west",
+            "amount": null
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "dialogue_id": "living_large_06",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "targets": [
+        "armchair_2",
+        "armchair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c1",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "armchair_2",
+          "anchor": "armchair_1"
+        },
+        {
+          "id": "c2",
+          "kind": "edit",
+          "predicate": "takes_place_of",
+          "subject": "armchair_1",
+          "anchor": "armchair_2"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 1,
+      "targets": [
+        "armchair_2"
+      ],
+      "constraints": [
+        {
+          "id": "c3",
+          "kind": "edit",
+          "predicate": "absent",
+          "subject": "armchair_2",
+          "anchor": null
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 2,
+      "targets": [
+        "armchair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c4",
+          "kind": "edit",
+          "predicate": "near",
+          "subject": "armchair_1",
+          "anchor": "lamp_1"
+        }
+      ],
+      "ends": []
+    },
+    {
+      "turn_idx": 3,
+      "targets": [
+        "armchair_1"
+      ],
+      "constraints": [
+        {
+          "id": "c5",
+          "kind": "edit",
+          "predicate": "facing",
+          "subject": "armchair_1",
+          "anchor": "shelf_1"
+        }
+      ],
+      "ends": []
+    }
+  ]
+}

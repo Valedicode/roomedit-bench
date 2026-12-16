@@ -1,0 +1,118 @@
+{
+  "dialogue_id": "bedroom_large_06",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_1",
+            "x": 0.3,
+            "z": 1.6,
+            "yaw_deg": 90.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_1",
+            "relation": "against_wall",
+            "anchor": "west"
+          },
+          {
+            "subject": "chair_1",
+            "relation": "facing",
+            "anchor": "bed_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "actions": [
+          {
+            "op": "undo",
+            "obj": null,
+            "category": null,
+            "relation": null,
+            "anchor": null,
+            "amount": null
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_1",
+            "x": 1.7,
+            "z": 2.0,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "lamp_1",
+            "relation": "in_front_of",
+            "anchor": "bed_1"
+          },
+          {
+            "subject": "lamp_1",
+            "relation": "near",
+            "anchor": "bed_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "nightstand_1",
+            "x": 3.7,
+            "z": 1.4,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "nightstand_1",
+            "relation": "beside",
+            "anchor": "desk_1"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "nightstand_1",
+            "x": 3.7,
+            "z": 1.6,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "nightstand_1",
+            "relation": "toward",
+            "anchor": "desk_1"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+measure,condition,turn_position,value,n_dialogues
+turn success,A,1,0.2607,78
+turn success,A,2,0.1624,78
+turn success,A,3,0.0556,78
+turn success,A,4,0.0043,78
+turn success,A,5,0.0249,67
+turn success,A,6,0.0000,24
+turn success,A+C,1,0.3761,78
+turn success,A+C,2,0.2137,78
+turn success,A+C,3,0.1026,78
+turn success,A+C,4,0.0641,78
+turn success,A+C,5,0.0746,67
+turn success,A+C,6,0.0556,24
+turn success,B0,1,0.5470,78
+turn success,B0,2,0.5897,78
+turn success,B0,3,0.5128,78
+turn success,B0,4,0.4786,78
+turn success,B0,5,0.4677,67
+turn success,B0,6,0.4306,24
+turn success,B,1,0.5556,78
+turn success,B,2,0.5940,78
+turn success,B,3,0.5171,78
+turn success,B,4,0.4872,78
+turn success,B,5,0.4876,67
+turn success,B,6,0.4861,24
+no failed turn so far,A,1,0.2607,78
+no failed turn so far,A,2,0.0427,78
+no failed turn so far,A,3,0.0000,78
+no failed turn so far,A,4,0.0000,78
+no failed turn so far,A,5,0.0000,67
+no failed turn so far,A,6,0.0000,24
+no failed turn so far,A+C,1,0.3761,78
+no failed turn so far,A+C,2,0.1154,78
+no failed turn so far,A+C,3,0.0214,78
+no failed turn so far,A+C,4,0.0000,78
+no failed turn so far,A+C,5,0.0000,67
+no failed turn so far,A+C,6,0.0000,24
+no failed turn so far,B0,1,0.5470,78
+no failed turn so far,B0,2,0.3291,78
+no failed turn so far,B0,3,0.1923,78
+no failed turn so far,B0,4,0.1154,78
+no failed turn so far,B0,5,0.0796,67
+no failed turn so far,B0,6,0.0000,24
+no failed turn so far,B,1,0.5556,78
+no failed turn so far,B,2,0.3419,78
+no failed turn so far,B,3,0.1966,78
+no failed turn so far,B,4,0.1282,78
+no failed turn so far,B,5,0.0945,67
+no failed turn so far,B,6,0.0000,24

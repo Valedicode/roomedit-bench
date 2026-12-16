@@ -1,0 +1,122 @@
+{
+  "dialogue_id": "library_01",
+  "turns": [
+    {
+      "turn_idx": 0,
+      "reply": {
+        "updates": [
+          {
+            "id": "lamp_1",
+            "x": 0.4,
+            "z": 4.05,
+            "yaw_deg": 0.0
+          },
+          {
+            "id": "plant_1",
+            "x": 2.2,
+            "z": 3.25,
+            "yaw_deg": 0.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": []
+      }
+    },
+    {
+      "turn_idx": 1,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_2",
+            "x": 1.25,
+            "z": 1.85,
+            "yaw_deg": 270.0
+          }
+        ],
+        "adds": [],
+        "deletes": [
+          "lamp_1"
+        ],
+        "intent": [
+          {
+            "subject": "armchair_2",
+            "relation": "beside",
+            "anchor": "shelf_3"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 2,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_1",
+            "x": 0.7,
+            "z": 0.9,
+            "yaw_deg": 165.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "armchair_1",
+            "relation": "beside",
+            "anchor": "armchair_2"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 3,
+      "reply": {
+        "updates": [
+          {
+            "id": "armchair_1",
+            "x": 0.45,
+            "z": 0.9,
+            "yaw_deg": 90.0
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "armchair_1",
+            "relation": "against_wall",
+            "anchor": "west"
+          }
+        ]
+      }
+    },
+    {
+      "turn_idx": 4,
+      "reply": {
+        "updates": [
+          {
+            "id": "chair_1",
+            "x": 3.15,
+            "z": 3.3,
+            "yaw_deg": 266.9872
+          }
+        ],
+        "adds": [],
+        "deletes": [],
+        "intent": [
+          {
+            "subject": "chair_1",
+            "relation": "near",
+            "anchor": "plant_1"
+          },
+          {
+            "subject": "chair_1",
+            "relation": "facing",
+            "anchor": "plant_1"
+          }
+        ]
+      }
+    }
+  ]
+}
