@@ -18,9 +18,10 @@ Dialogue success of DeepSeek V4 Flash on 78 test dialogues (403 turns in 12 room
 | **Direct pose patch**     | `A` 0.26             | `A+C` 0.54                        |
 | **Typed action + solver** | `B0` 0.57            | `B` 0.67                          |
 
-Typed actions and checker feedback help about equally, and both together work best. The gain
-comes from physically valid placements. The format effect is the less robust one: it is not
-clear for a second model, Muse Ember. Full numbers: `runs/<run>/stats.csv` and `runs/compare/`.
+Typed actions and checker feedback each roughly double success, with no clear difference between
+them, and both together work best. Over direct patches, the gain comes from physically valid
+placements. The format effect is the less robust one: it is not clear for a second model, Muse
+Ember. Full numbers: `runs/<run>/stats.csv` and `runs/compare/`.
 
 ## Quick start
 
